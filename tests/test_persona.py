@@ -1,0 +1,136 @@
+from pathlib import Path
+
+import pytest
+
+from afterwhite.canon import Canon
+from afterwhite.checks import check, register_of
+from afterwhite.persona import load_spec, system_card, turn_reminder
+from afterwhite.world import Claim, MemberEvent, WorldState
+
+ROOT = Path(__file__).resolve().parents[1]
+MEMBERS = ["ver", "hanbi", "hyun", "hiems", "anjo"]
+
+
+@pytest.fixture(scope="module")
+def canon():
+    return Canon.load(ROOT / "seed" / "canon.json")
+
+
+@pytest.fixture(scope="module")
+def spec():
+    return load_spec(ROOT / "seed" / "personas.json")
+
+
+# 명세 자체 ------------------------------------------------------------------
+def test_spec_valid(spec):
+    assert spec["fan_name"]["ko"] == "위드"
+    assert spec["members"]["hanbi"]["uses_neo"]
+    assert not any(spec["members"][m]["uses_neo"] for m in ["ver", "hyun", "hiems", "anjo"])
+
+
+# 명세의 좋은 예·나쁜 예가 곧 검사기의 정답지 ---------------------------------
+@pytest.mark.parametrize("member_id", MEMBERS)
+def test_good_examples_pass(spec, member_id):
+    for ex in spec["members"][member_id]["examples"]["good"]:
+        assert check(member_id, ex["text"], spec, ex["context"]) == [], ex["text"]
+
+
+@pytest.mark.parametrize("member_id", MEMBERS)
+def test_bad_examples_fail(spec, member_id):
+    for ex in spec["members"][member_id]["examples"]["bad"]:
+        assert check(member_id, ex["text"], spec, ex["context"]), ex["text"]
+
+
+def test_register_detection():
+    assert register_of("오늘 생각났어요") == "jondaet"
+    assert register_of("생각났어") == "banmal"
+    assert register_of("아 잠깐") == "neutral"
+
+
+def test_fear_tells_are_not_drift(spec):
+    # 두려움을 건드린 맥락에서 안주의 ✦가 사라지는 건 정상, 맥락 없이 사라지면 드리프트
+    assert check("anjo", "죄송해요", spec, {"fear_touched": True}) == []
+    assert any(v.code == "no_star" for v in check("anjo", "죄송해요", spec, {}))
+
+
+def test_reaction_does_not_call_fans_person(spec):
+    vs = check("hiems", "시험 본다던 사람… 잘 봤어…?", spec, {"reacting": True})
+    assert any(v.code == "fan_called_person" for v in vs)
+    assert check("hiems", "시험 본다던 위드… 잘 봤어…?", spec, {"reacting": True}) == []
+
+
+# 프롬프트: 공개 범위와 장소 --------------------------------------------------
+@pytest.mark.parametrize("seq", range(0, 9))
+@pytest.mark.parametrize("member_id", MEMBERS)
+def test_prompt_never_contains_hidden_facts(canon, spec, member_id, seq):
+    card = system_card(canon, spec, member_id, seq)
+    for f in canon.hidden_from_fans(seq):
+        assert f.statement not in card
+
+
+@pytest.mark.parametrize("member_id", MEMBERS)
+def test_no_production_terms_in_prompt(canon, spec, member_id):
+    # 실제로 잡힌 누설: 안주 버릇 설명에 '별 자국 복선'이 들어가 있었다.
+    # 별 자국은 4단계 회수 전까지 제작 전용이다.
+    for seq in range(0, 9):
+        card = system_card(canon, spec, member_id, seq) + turn_reminder(spec, member_id)
+        assert "별 자국" not in card
+        assert "복선" not in card
+
+
+def test_production_only_relationship_hidden(canon, spec):
+    for seq in range(0, 9):
+        assert "두고 온 사람" not in system_card(canon, spec, "hanbi", seq)
+        assert "첫 반말" not in system_card(canon, spec, "anjo", seq)
+
+
+def test_member_does_not_know_what_fans_know(canon, spec):
+    # 07 이후 위드는 거울 조각이 호수의 조각인 걸 알지만, 베르는 모른다
+    assert "호수의 조각" not in system_card(canon, spec, "ver", 8)
+
+
+def test_anjo_alone_after_08(canon, spec):
+    assert "혼자" not in system_card(canon, spec, "anjo", 7)
+    assert "혼자" in system_card(canon, spec, "anjo", 8)
+    assert "닿지 않는다" in system_card(canon, spec, "hanbi", 8)
+
+
+def test_turn_reminder_is_short(spec):
+    for m in MEMBERS:
+        assert len(turn_reminder(spec, m)) < 200
+
+
+# 세계 상태: 같은 공간, 멤버 간 모순 ------------------------------------------
+def test_interjection_blocked_across_worlds(spec):
+    before = WorldState.initial(spec, published_seq=7)
+    after = WorldState.initial(spec, published_seq=8)
+    assert before.can_interject("hiems", "anjo")
+    assert not after.can_interject("hiems", "anjo")
+    assert after.can_interject("hiems", "hanbi")
+    # 안주는 넷을 볼 수 있지만, 넷은 안주를 듣지 못한다
+    assert after.can_hear("anjo", "hanbi")
+    assert not after.can_hear("hanbi", "anjo")
+
+
+def test_sleeping_member_contradiction(spec):
+    w = WorldState.initial(spec, published_seq=3)
+    w.members["hiems"].awake = False
+    assert w.check_claim(Claim("hanbi", "hiems", "awake", False)) == []
+    assert w.check_broadcast("hiems")  # 자는데 방송하면 모순
+    w.members["hiems"].awake = True
+    assert w.check_claim(Claim("hanbi", "hiems", "awake", False))  # 깨어 있는데 잔다고 하면 모순
+
+
+def test_shared_event_across_worlds_is_inconsistent(spec):
+    w = WorldState.initial(spec, published_seq=8)
+    ok = MemberEvent("e1", "현이 베르 단추를 채우려다 실패", ["hyun", "ver"],
+                     {"ver": "아 잠깐 / 현이 형이 단추를", "hyun": "베르 단추는 포기했어요.", "hanbi": "둘이 또 싸움 ㅋㅋ"})
+    bad = MemberEvent("e2", "안주와 한비가 같이 장난침", ["anjo", "hanbi"])
+    assert w.check_event_consistency(ok) == []
+    assert w.check_event_consistency(bad)
+
+
+def test_same_weather_for_same_place(spec):
+    w = WorldState.initial(spec, published_seq=8)
+    assert w.weather_at("hanbi") == w.weather_at("hiems")
+    assert w.weather_at("anjo") != w.weather_at("hanbi")

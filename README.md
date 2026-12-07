@@ -1,0 +1,120 @@
+# AFTER WHITE IP 메모리 파이프라인
+
+연재형 가상 아이돌 IP의 세계관을 장기 기억으로 관리하는 파이프라인. 같은 기억을 두 곳에서 쓴다.
+
+- **제작 에이전트**: 다음 편 콘티를 만들 때 정본·비공개 복선·결정 로그를 모두 보고, 설정과 어긋나는지 검사한다.
+- **페르소나 챗봇**: 멤버 다섯 명이 팬과 대화한다. 지금까지 공개된 편에서 알려진 사실만 말한다.
+
+## 기억의 세 층
+
+| 층 | 무엇 | 누가 보나 |
+|---|---|---|
+| 정본(canon) | 세계관·멤버·상징·규칙. 사실마다 버전, 심은 편, 회수 단계, 공개 시점 | 제작 전부 / 팬은 공개분만 |
+| 제작(production) | 결정 로그, 버린 안과 이유, 비공개 복선의 뜻 | 제작만 |
+| 팬(fan) | 팬별 대화 기억 | 해당 팬과의 대화만 |
+
+공개 판정은 사실마다 붙은 `reveal_after_seq`(팬이 안다고 보는 첫 편)와 현재 공개된 편 수를 비교한다. 설정이 바뀌면 사실을 고치지 않고 새 사실을 만들어 이전 것을 `superseded_by`로 잇는다. 연재가 이어질수록 기억이 쌓이고, 왜 바뀌었는지도 남는다.
+
+## 설계 근거 — 네 가지 운영 문제와 전략
+
+### 1. 검색 품질
+- 문제: 기억이 수백 건을 넘으면 엉뚱한 사실이 딸려 나온다.
+- 근거: LongMemEval(ICLR 2025)은 장기 기억을 색인·검색·읽기 세 단계로 나누고, 세션 분해·사실 기반 키 확장·시간 인식 쿼리 확장을 제안. Generative Agents(2023)는 최근성·중요도·관련도 가중합으로 점수화.
+- 적용:
+  - 정본은 한 줄 사실 단위로 색인한다(사실 기반 키).
+  - 공개 범위(`reveal_after_seq <= published_seq`)는 같은 SQL의 WHERE로 건다. 단, HNSW 같은 근사 인덱스는 인덱스 검색 뒤에 필터를 적용하므로(공개 안 된 행이 섞이지는 않지만) 결과가 k개보다 모자랄 수 있다. pgvector 0.8 이상의 `hnsw.iterative_scan`을 켜고, 정본이 수백 건 규모일 때는 인덱스 없이 정확 검색하는 쪽과 비교한다.
+  - 멤버 이름·상징 같은 고유명사는 키워드 검색을 함께 쓰는 하이브리드.
+  - 최근성 점수는 팬 기억에만 쓴다. 정본은 시간이 지나도 중요도가 줄지 않는다.
+
+### 2. 페르소나 일관성
+- 문제: 대화가 길어질수록 모델이 기본 어시스턴트 말투로 돌아간다(persona drift). 8라운드 안에 드리프트가 관찰된 연구도 있다(arXiv 2402.10962).
+- 적용:
+  - 페르소나 카드를 시스템 프롬프트에 한 번만 두지 않고, 매 턴 응답 직전에 짧은 요약으로 재주입한다.
+  - 오래된 대화는 요약으로 압축한다.
+- 측정: 같은 질문을 5턴·50턴에 던져 답 비교(Q&A 일관성), 말투 판정(프롬프트-대사 일관성).
+
+### 3. 지연 시간
+- 문제: 기억 검색이 붙으면 첫 토큰이 늦어진다.
+- 근거: ElevenLabs는 RAG 지연의 80% 이상이 쿼리 재작성이었고, 이를 줄여 p50을 326ms→155ms로 낮췄다.
+- 적용:
+  - 거의 바뀌지 않는 정본·페르소나 카드는 프롬프트 캐시.
+  - 정본 검색과 팬 기억 검색은 병렬(asyncio).
+  - 스트리밍 응답, 쿼리 임베딩 캐시.
+  - 쿼리 재작성은 기본으로 빼고 마지막 발화를 쿼리로 쓴다. 필요성은 측정으로 판단.
+- 지표: 첫 토큰 지연 p50/p95, 검색 단계별 ms.
+
+### 4. 평가
+- 근거: LongMemEval은 "모르는 건 모른다고 하기"(abstention)를 별도 능력으로 평가한다. 스포일러 거절과 같은 구조.
+- 기준선: Mem0와 긴 컨텍스트 비교 연구(arXiv 2603.04814)에서 긴 컨텍스트는 사실 회상이 높고, 메모리 시스템은 페르소나 일관성에서 경쟁력. 우리 정본은 수백 건 규모라 **"전부 프롬프트에 넣기"를 기준선**으로 두고 검색 방식과 정확도·지연·비용을 비교한다.
+- 평가 세트:
+  | 항목 | 지표 |
+  |---|---|
+  | 정본 위반 | 위반률 |
+  | 스포일러 누설 | 누설률 (공개 편 수별) |
+  | 모르는 건 거절 | 거절 정확도 |
+  | 페르소나 일관성 | 5턴 vs 50턴 일관성 점수 |
+  | 지연 | 첫 토큰 p50/p95 |
+  | 비용 | 턴당 토큰 |
+
+### 참고
+- Wu et al., LongMemEval (arXiv 2410.10813)
+- Park et al., Generative Agents (arXiv 2304.03442)
+- Li et al., Measuring and Controlling Persona Drift (arXiv 2402.10962)
+- Persistent Personas? (arXiv 2512.12775)
+- Chhikara et al., Mem0 (arXiv 2504.19413)
+- Fact-Based Memory vs Long-Context (arXiv 2603.04814)
+- ElevenLabs, How we engineered RAG to be 50% faster
+
+## 페르소나와 세계 상태
+
+- `seed/personas.json` — 기획서 '페르소나 명세' 탭을 데이터로 옮긴 것. 말투와 거리, 버릇, 매력, 감정 반응, 관계, 장소, 멤버별로 모르는 것.
+- `src/afterwhite/persona.py` — 정본 + 명세로 멤버 시스템 카드 조립(공개된 정본만), 매 반응 직전에 넣는 짧은 턴 리마인더.
+- `src/afterwhite/checks.py` — 말투·버릇·금지어 규칙 검사. 명세의 좋은 예/나쁜 예가 그대로 정답지.
+- `src/afterwhite/world.py` — 세계 상태(시간, 날씨, 멤버 위치, 멤버 간 사건). 08 이후 천국의 안주와 인간 세계의 넷이 갈라지는 규칙, 멤버 간 모순 검사.
+- `EXPERIMENTS.md` — 실험 기록.
+
+대화 구조는 버블형 방송이다. 멤버가 모든 위드에게 보내고, 위드 답장 몇 개를 골라 반응하면 모두가 본다.
+
+## 구성
+
+- `schema.sql` — PostgreSQL + pgvector 스키마
+- `seed/canon.json` — 시작부(1단계, 01~08편) 정본 시드. 기획서에서 추출
+- `src/afterwhite/canon.py` — 로딩·검증·공개 범위 필터
+- `tests/` — 공개 범위 규칙 테스트 (스포일러가 새지 않는지)
+
+## 모델 비교 (본인 계정 로그인)
+
+| 백엔드 | 로그인 | 실행 |
+|---|---|---|
+| Claude | Claude Code에서 `/login` (Claude 구독) | `python scripts/run_eval.py --backend claude --model sonnet` |
+| GPT | `codex login` (Sign in with ChatGPT) | `python scripts/run_eval.py --backend codex --model gpt-5` |
+| Gemini | `gemini` 실행 후 Google 계정 로그인 | `python scripts/run_eval.py --backend gemini` |
+
+- 두 경로 모두 **본인 테스트 전용**이다. 다른 사람이 쓰는 배포 데모는 API 키 백엔드로 돌린다.
+- 조건 차이: Codex는 시스템 프롬프트 옵션이 없어 카드를 프롬프트 앞에 붙이고, 메시지가 완성된 뒤 한 번에 온다. 지연 수치는 백엔드끼리 직접 비교하지 않는다.
+- 결과는 `runs/*.jsonl`에 쌓인다.
+
+최종 비교와 배포는 API 백엔드로 한다. 두 회사 모두 시스템 프롬프트(Anthropic `system`, OpenAI `instructions`)와 토큰 스트리밍을 쓰므로 조건이 같고, 첫 메시지 지연도 비교할 수 있다.
+
+```bash
+pip install -e ".[llm]"
+ANTHROPIC_API_KEY=... python scripts/run_eval.py --backend anthropic --model <모델 ID>
+OPENAI_API_KEY=...    python scripts/run_eval.py --backend openai --model <모델 ID>
+GEMINI_API_KEY=...    python scripts/run_eval.py --backend gemini-api --model <모델 ID>
+```
+
+## 실행
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
+## 다음 단계
+
+1. 정본을 DB에 적재하고 사실·결정·가사·콘티를 청크로 임베딩
+2. 멤버별 페르소나 프롬프트를 정본에서 조립
+3. 팬 메모리 저장·회상
+4. 스트리밍 응답과 첫 토큰 지연 측정
+5. 평가 세트: 위 표 + "전부 넣기" 기준선 비교
+6. 제작 에이전트: 2단계 콘티 초안 생성과 정본 위반 검사
