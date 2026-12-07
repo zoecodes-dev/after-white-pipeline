@@ -276,7 +276,8 @@ class AgyCLIBackend:
 
     Gemini CLI의 개인 계정 로그인이 끝나 이쪽으로 옮겼다. 본인 테스트 전용.
     - 시스템 프롬프트 옵션이 없어서 카드를 프롬프트 앞에 붙인다(Codex와 같은 조건).
-    - 도구 목록을 끄는 옵션이 없다. 빈 임시 폴더에서 돌리고 권한 자동 승인은 쓰지 않는다.
+    - 도구 목록을 끄는 옵션이 없다. 빈 임시 폴더에서 --sandbox로 돌리고, 슬래시 명령·스킬
+      확장을 끄고, 권한 자동 승인은 쓰지 않는다.
     - 조각은 step_type이 agent_response인 step_update의 text_delta(ACTIVE 상태)로 온다.
     """
 
@@ -297,7 +298,8 @@ class AgyCLIBackend:
             "[지시] 아래 캐릭터 설정대로 대사만 쓴다. 파일을 읽거나 도구를 쓰지 않는다.\n\n"
             f"{system}\n\n---\n\n{prompt}"
         )
-        args = [self.binary, "--print", full, "--output-format", "stream-json"]
+        args = [self.binary, "--print", full, "--output-format", "stream-json",
+                "--sandbox", "--disable-slash-commands"]
         if self.model:
             args += ["--model", self.model]
         return args

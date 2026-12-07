@@ -101,3 +101,10 @@ def test_agy_backend_streams_fake_cli(tmp_path):
     from afterwhite.llm import AgyCLIBackend
     b = AgyCLIBackend(binary=_fake_cli(tmp_path, _agy_lines()))
     assert asyncio.run(_collect(b)) == "안녕하세요, 오늘 어떤 도움이 필요하신가요?"
+
+
+def test_agy_args_limit_tools():
+    """agy는 도구를 끌 수 없어서 샌드박스와 슬래시 명령 끄기로 범위를 줄인다."""
+    from afterwhite.llm import AgyCLIBackend
+    args = AgyCLIBackend()._args("카드", "/help")
+    assert "--sandbox" in args and "--disable-slash-commands" in args
