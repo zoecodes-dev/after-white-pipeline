@@ -20,7 +20,7 @@ import asyncio
 import json
 import os
 import shutil
-from typing import AsyncIterator, Protocol
+from typing import AsyncIterator, Protocol, TextIO
 
 
 class Backend(Protocol):
@@ -29,6 +29,43 @@ class Backend(Protocol):
     def stream(self, system: str, prompt: str) -> AsyncIterator[str]:
         """텍스트 조각을 생성되는 대로 흘려보낸다."""
         ...
+
+
+async def _run_cli(args: list[str], env: dict, timeout: float, cwd: str | None = None,
+                   raw_log: TextIO | None = None) -> AsyncIterator[str]:
+    """CLI를 띄우고 stdout을 한 줄씩 흘려보낸다.
+
+    - raw_log가 있으면 stdout 원문과 끝난 뒤 stderr를 그대로 적는다(파서 확인용).
+    - 0이 아닌 코드로 끝나면 stderr 끝부분을 담아 예외를 낸다. 로그인 안 됨 같은 실패가
+      빈 응답으로 묻히지 않게 한다.
+    """
+    proc = await asyncio.create_subprocess_exec(
+        *args, cwd=cwd, env=env,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+    )
+    assert proc.stdout is not None and proc.stderr is not None
+    stderr_task = asyncio.ensure_future(proc.stderr.read())
+    try:
+        while True:
+            line = await asyncio.wait_for(proc.stdout.readline(), timeout=timeout)
+            if not line:
+                break
+            text = line.decode("utf-8", "replace")
+            if raw_log is not None:
+                raw_log.write(text if text.endswith("\n") else text + "\n")
+            yield text
+        code = await asyncio.wait_for(proc.wait(), timeout=timeout)
+        err = (await stderr_task).decode("utf-8", "replace")
+        if raw_log is not None and err:
+            raw_log.write(f"--- stderr (exit {code}) ---\n{err}")
+        if code != 0:
+            raise RuntimeError(f"{args[0]} 종료 코드 {code}: {err.strip()[-500:]}")
+    finally:
+        if proc.returncode is None:
+            proc.kill()
+            await proc.wait()
+        if not stderr_task.done():
+            stderr_task.cancel()
 
 
 class ClaudeCLIBackend:
@@ -42,10 +79,12 @@ class ClaudeCLIBackend:
 
     name = "claude-cli"
 
-    def __init__(self, model: str | None = None, timeout: float = 120.0, binary: str = "claude"):
+    def __init__(self, model: str | None = None, timeout: float = 120.0, binary: str = "claude",
+                 raw_log: TextIO | None = None):
         self.model = model
         self.timeout = timeout
         self.binary = binary
+        self.raw_log = raw_log
 
     def available(self) -> bool:
         return shutil.which(self.binary) is not None
@@ -67,27 +106,14 @@ class ClaudeCLIBackend:
 
     async def stream(self, system: str, prompt: str) -> AsyncIterator[str]:
         env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}  # 구독 로그인 경로 강제
-        proc = await asyncio.create_subprocess_exec(
-            *self._args(system, prompt),
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, env=env,
-        )
         got_partial = False
-        try:
-            assert proc.stdout is not None
-            while True:
-                line = await asyncio.wait_for(proc.stdout.readline(), timeout=self.timeout)
-                if not line:
-                    break
-                text, is_partial, final = parse_stream_json_line(line.decode("utf-8", "replace"))
-                if is_partial:
-                    got_partial = True
-                    yield text
-                elif final is not None and not got_partial:
-                    yield final  # 부분 메시지가 없었으면 최종 결과를 통째로
-        finally:
-            if proc.returncode is None:
-                proc.kill()
-            await proc.wait()
+        async for line in _run_cli(self._args(system, prompt), env, self.timeout, raw_log=self.raw_log):
+            text, is_partial, final = parse_stream_json_line(line)
+            if is_partial:
+                got_partial = True
+                yield text
+            elif final is not None and not got_partial:
+                yield final  # 부분 메시지가 없었으면 최종 결과를 통째로
 
 
 def parse_stream_json_line(line: str) -> tuple[str, bool, str | None]:
@@ -124,10 +150,12 @@ class CodexCLIBackend:
 
     name = "codex-cli"
 
-    def __init__(self, model: str | None = None, timeout: float = 180.0, binary: str = "codex"):
+    def __init__(self, model: str | None = None, timeout: float = 180.0, binary: str = "codex",
+                 raw_log: TextIO | None = None):
         self.model = model
         self.timeout = timeout
         self.binary = binary
+        self.raw_log = raw_log
 
     def available(self) -> bool:
         return shutil.which(self.binary) is not None
@@ -146,23 +174,11 @@ class CodexCLIBackend:
         import tempfile
         env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "CODEX_API_KEY")}  # ChatGPT 로그인 경로 강제
         with tempfile.TemporaryDirectory() as workdir:
-            proc = await asyncio.create_subprocess_exec(
-                *self._args(system, prompt, workdir),
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, env=env,
-            )
-            try:
-                assert proc.stdout is not None
-                while True:
-                    line = await asyncio.wait_for(proc.stdout.readline(), timeout=self.timeout)
-                    if not line:
-                        break
-                    text = parse_codex_json_line(line.decode("utf-8", "replace"))
-                    if text:
-                        yield text
-            finally:
-                if proc.returncode is None:
-                    proc.kill()
-                await proc.wait()
+            async for line in _run_cli(self._args(system, prompt, workdir), env, self.timeout,
+                                       raw_log=self.raw_log):
+                text = parse_codex_json_line(line)
+                if text:
+                    yield text
 
 
 def parse_codex_json_line(line: str) -> str:
@@ -191,11 +207,12 @@ class GeminiCLIBackend:
     name = "gemini-cli"
 
     def __init__(self, model: str | None = None, timeout: float = 180.0, binary: str = "gemini",
-                 system_md: bool = False):
+                 system_md: bool = False, raw_log: TextIO | None = None):
         self.model = model
         self.timeout = timeout
         self.binary = binary
         self.system_md = system_md
+        self.raw_log = raw_log
 
     def available(self) -> bool:
         return shutil.which(self.binary) is not None
@@ -219,27 +236,15 @@ class GeminiCLIBackend:
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(system)
                 env["GEMINI_SYSTEM_MD"] = path
-            proc = await asyncio.create_subprocess_exec(
-                *self._args(system, prompt), cwd=workdir,
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, env=env,
-            )
             got_delta = False
-            try:
-                assert proc.stdout is not None
-                while True:
-                    line = await asyncio.wait_for(proc.stdout.readline(), timeout=self.timeout)
-                    if not line:
-                        break
-                    text, is_delta, final = parse_gemini_json_line(line.decode("utf-8", "replace"))
-                    if text and (is_delta or not got_delta):
-                        got_delta = got_delta or is_delta
-                        yield text
-                    elif final and not got_delta:
-                        yield final
-            finally:
-                if proc.returncode is None:
-                    proc.kill()
-                await proc.wait()
+            async for line in _run_cli(self._args(system, prompt), env, self.timeout, cwd=workdir,
+                                       raw_log=self.raw_log):
+                text, is_delta, final = parse_gemini_json_line(line)
+                if text and (is_delta or not got_delta):
+                    got_delta = got_delta or is_delta
+                    yield text
+                elif final and not got_delta:
+                    yield final
 
 
 def parse_gemini_json_line(line: str) -> tuple[str, bool, str | None]:

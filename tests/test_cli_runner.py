@@ -1,0 +1,61 @@
+"""CLI 백엔드 공통 실행부: 원문 기록과 실패 노출."""
+import asyncio
+import io
+import json
+import os
+import stat
+
+import pytest
+
+from afterwhite.llm import ClaudeCLIBackend, CodexCLIBackend
+
+
+def _fake_cli(tmp_path, stdout_lines: list[str], stderr: str = "", code: int = 0) -> str:
+    out = tmp_path / "out.txt"
+    out.write_text("".join(l + "\n" for l in stdout_lines), encoding="utf-8")
+    path = tmp_path / "fakecli"
+    path.write_text(f"#!/bin/sh\ncat '{out}'\nprintf '%s' '{stderr}' >&2\nexit {code}\n")
+    path.chmod(path.stat().st_mode | stat.S_IXUSR)
+    return str(path)
+
+
+async def _collect(backend) -> str:
+    return "".join([t async for t in backend.stream("카드", "답장")])
+
+
+def test_raw_log_keeps_every_stdout_line_and_stderr(tmp_path):
+    lines = [
+        json.dumps({"type": "system", "subtype": "init"}),
+        json.dumps({"type": "stream_event", "event": {"type": "content_block_delta",
+                                                      "delta": {"type": "text_delta", "text": "안녕"}}}),
+        json.dumps({"type": "result", "result": "안녕", "is_error": False}),
+    ]
+    log = io.StringIO()
+    b = ClaudeCLIBackend(binary=_fake_cli(tmp_path, lines, stderr="경고"), raw_log=log)
+    assert asyncio.run(_collect(b)) == "안녕"
+    raw = log.getvalue()
+    for l in lines:
+        assert l in raw
+    assert "경고" in raw
+
+
+def test_nonzero_exit_raises_with_stderr(tmp_path):
+    b = CodexCLIBackend(binary=_fake_cli(tmp_path, [], stderr="Not logged in", code=1))
+    with pytest.raises(RuntimeError, match="Not logged in"):
+        asyncio.run(_collect(b))
+
+
+def test_claude_parser_on_real_output():
+    """claude CLI 2.1.x 실제 출력(2026-12-07, love_01). thinking 조각은 빼고 text만 모은다."""
+    from pathlib import Path
+    from afterwhite.llm import parse_stream_json_line
+    lines = (Path(__file__).parent / "fixtures" / "claude_stream_love01.jsonl").read_text(encoding="utf-8").splitlines()
+    parts, final = [], None
+    for l in lines:
+        text, partial, fin = parse_stream_json_line(l)
+        if partial:
+            parts.append(text)
+        if fin is not None:
+            final = fin
+    assert parts and final
+    assert "".join(parts).strip() == final.strip()

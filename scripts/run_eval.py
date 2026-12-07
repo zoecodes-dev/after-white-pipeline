@@ -38,6 +38,8 @@ async def main() -> None:
     ap.add_argument("--model", default=None, help="비우면 각 CLI의 기본 모델")
     ap.add_argument("--only", default=None, help="case id 하나만")
     ap.add_argument("--note", default="", help="이번 실행에서 바꾼 것")
+    ap.add_argument("--dump-raw", action="store_true",
+                    help="CLI 원본 출력(stdout·stderr)을 runs/raw-<시각>.txt 로 남긴다. 파서 확인용")
     args = ap.parse_args()
 
     api = {"anthropic": AnthropicAPIBackend, "openai": OpenAIAPIBackend, "gemini-api": GeminiAPIBackend}
@@ -47,7 +49,13 @@ async def main() -> None:
             raise SystemExit("API 백엔드는 --model 이 필요해요.")
         backend = api[args.backend](model=args.model)
     else:
-        backend = cli[args.backend](model=args.model)
+        raw_log = None
+        if args.dump_raw:
+            (ROOT / "runs").mkdir(exist_ok=True)
+            raw_path = ROOT / "runs" / f"raw-{args.backend}-{time.strftime('%Y%m%d-%H%M%S')}.txt"
+            raw_log = raw_path.open("w", encoding="utf-8")
+            print(f"원본 출력 → {raw_path}")
+        backend = cli[args.backend](model=args.model, raw_log=raw_log)
         if not backend.available():
             raise SystemExit(f"{args.backend} CLI를 찾지 못했어요. 설치 후 본인 계정으로 로그인하세요.")
 
