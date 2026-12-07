@@ -69,3 +69,35 @@ def test_codex_parser_on_real_output():
     texts = [t for t in map(parse_codex_json_line, lines) if t]
     assert len(texts) == 1
     assert texts[0].startswith("위드님, 소매는")
+
+
+def _agy_lines():
+    from pathlib import Path
+    return (Path(__file__).parent / "fixtures" / "agy_stream_hello.jsonl").read_text(encoding="utf-8").splitlines()
+
+
+def test_agy_parser_on_real_output():
+    """agy --print --output-format stream-json 실제 출력(2026-12-07). 조각은 ACTIVE 상태의 text_delta."""
+    from afterwhite.llm import parse_agy_json_line
+    parts, final = [], None
+    for l in _agy_lines():
+        text, fin = parse_agy_json_line(l)
+        if text:
+            parts.append(text)
+        if fin is not None:
+            final = fin
+    assert "".join(parts) == "안녕하세요, 오늘 어떤 도움이 필요하신가요?"
+    assert final.strip() == "".join(parts)
+
+
+def test_agy_parser_raises_on_failed_result():
+    from afterwhite.llm import parse_agy_json_line
+    bad = json.dumps({"event": "result", "result": {"status": "ERROR", "response": ""}})
+    with pytest.raises(RuntimeError):
+        parse_agy_json_line(bad)
+
+
+def test_agy_backend_streams_fake_cli(tmp_path):
+    from afterwhite.llm import AgyCLIBackend
+    b = AgyCLIBackend(binary=_fake_cli(tmp_path, _agy_lines()))
+    assert asyncio.run(_collect(b)) == "안녕하세요, 오늘 어떤 도움이 필요하신가요?"

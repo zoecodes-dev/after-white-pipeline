@@ -8,6 +8,7 @@
   `codex exec --json`을 부른다. 역시 본인 테스트 전용.
 - GeminiCLIBackend: 로컬 개발·평가용. Google 계정으로 로그인한 Gemini CLI의
   `gemini -p --output-format stream-json`을 부른다. 역시 본인 테스트 전용.
+- AgyCLIBackend: 로컬 개발·평가용. Antigravity CLI(`agy`)로 Google 계정 로그인. Gemini CLI 후속. 본인 테스트 전용.
 - AnthropicAPIBackend: 배포·공정 비교용. ANTHROPIC_API_KEY 필요.
 - GeminiAPIBackend: 배포·공정 비교용. GEMINI_API_KEY 필요. `system_instruction` 사용.
 - OpenAIAPIBackend: 배포·공정 비교용. OPENAI_API_KEY 필요. Responses API의
@@ -268,6 +269,75 @@ def parse_gemini_json_line(line: str) -> tuple[str, bool, str | None]:
     if etype == "result":
         return "", False, ev.get("response") or None
     return "", False, None
+
+
+class AgyCLIBackend:
+    """`agy --print --output-format stream-json` (Antigravity CLI, Google 계정 로그인).
+
+    Gemini CLI의 개인 계정 로그인이 끝나 이쪽으로 옮겼다. 본인 테스트 전용.
+    - 시스템 프롬프트 옵션이 없어서 카드를 프롬프트 앞에 붙인다(Codex와 같은 조건).
+    - 도구 목록을 끄는 옵션이 없다. 빈 임시 폴더에서 돌리고 권한 자동 승인은 쓰지 않는다.
+    - 조각은 step_type이 agent_response인 step_update의 text_delta(ACTIVE 상태)로 온다.
+    """
+
+    name = "agy-cli"
+
+    def __init__(self, model: str | None = None, timeout: float = 180.0, binary: str = "agy",
+                 raw_log: TextIO | None = None):
+        self.model = model
+        self.timeout = timeout
+        self.binary = binary
+        self.raw_log = raw_log
+
+    def available(self) -> bool:
+        return shutil.which(self.binary) is not None
+
+    def _args(self, system: str, prompt: str) -> list[str]:
+        full = (
+            "[지시] 아래 캐릭터 설정대로 대사만 쓴다. 파일을 읽거나 도구를 쓰지 않는다.\n\n"
+            f"{system}\n\n---\n\n{prompt}"
+        )
+        args = [self.binary, "--print", full, "--output-format", "stream-json"]
+        if self.model:
+            args += ["--model", self.model]
+        return args
+
+    async def stream(self, system: str, prompt: str) -> AsyncIterator[str]:
+        import tempfile
+        env = {k: v for k, v in os.environ.items() if k not in ("GEMINI_API_KEY", "GOOGLE_API_KEY")}
+        with tempfile.TemporaryDirectory() as workdir:
+            got_delta = False
+            async for line in _run_cli(self._args(system, prompt), env, self.timeout, cwd=workdir,
+                                       raw_log=self.raw_log):
+                text, final = parse_agy_json_line(line)
+                if text:
+                    got_delta = True
+                    yield text
+                elif final and not got_delta:
+                    yield final.strip()
+
+
+def parse_agy_json_line(line: str) -> tuple[str, str | None]:
+    """agy stream-json 한 줄 → (응답 조각, 최종 응답).
+
+    조각은 agent_response step의 ACTIVE 상태 text_delta만 쓴다. 끝날 때 오는 DONE의 "\n"은 버린다.
+    result의 status가 SUCCESS가 아니면 예외.
+    """
+    try:
+        ev = json.loads(line.strip() or "{}")
+    except json.JSONDecodeError:
+        return "", None
+    kind = ev.get("event")
+    if kind == "step_update":
+        u = ev.get("step_update") or {}
+        if u.get("step_type") == "agent_response" and u.get("state") == "ACTIVE":
+            return u.get("text_delta") or "", None
+    elif kind == "result":
+        r = ev.get("result") or {}
+        if r.get("status") != "SUCCESS":
+            raise RuntimeError(f"agy 실패: {r}")
+        return "", r.get("response", "")
+    return "", None
 
 
 class AnthropicAPIBackend:

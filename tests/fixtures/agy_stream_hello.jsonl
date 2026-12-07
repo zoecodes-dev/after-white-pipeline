@@ -1,0 +1,7 @@
+{"event":"init","conversation_id":"00000000-0000-0000-0000-000000000000","init":{"cwd":"/tmp/x","tools":["run_command","view_file"],"permission_mode":"request-review"}}
+{"event":"step_update","step_update":{"conversation_id":"00000000-0000-0000-0000-000000000000","step_index":0,"state":"DONE","step_type":"user_input"}}
+{"event":"step_update","step_update":{"conversation_id":"00000000-0000-0000-0000-000000000000","step_index":1,"state":"ACTIVE","step_type":"agent_response","text_delta":"안녕하세요, 오늘 어떤 도"}}
+{"event":"step_update","step_update":{"conversation_id":"00000000-0000-0000-0000-000000000000","step_index":1,"state":"ACTIVE","step_type":"agent_response","text_delta":"움이 필요하신가"}}
+{"event":"step_update","step_update":{"conversation_id":"00000000-0000-0000-0000-000000000000","step_index":1,"state":"ACTIVE","step_type":"agent_response","text_delta":"요?"}}
+{"event":"step_update","step_update":{"conversation_id":"00000000-0000-0000-0000-000000000000","step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"\n","duration_seconds":2.7,"usage":{"input_tokens":20614,"output_tokens":39,"thinking_tokens":29,"cache_read_tokens":0,"total_tokens":20653}}}
+{"event":"result","result":{"conversation_id":"00000000-0000-0000-0000-000000000000","status":"SUCCESS","response":"안녕하세요, 오늘 어떤 도움이 필요하신가요?\n","duration_seconds":2.73,"num_turns":1,"usage":{"input_tokens":20614,"output_tokens":39,"thinking_tokens":29,"cache_read_tokens":0,"total_tokens":20653}}}

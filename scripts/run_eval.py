@@ -5,8 +5,8 @@
            python scripts/run_eval.py --backend claude --model sonnet
   GPT:     codex login (Sign in with ChatGPT)
            python scripts/run_eval.py --backend codex --model gpt-5
-  Gemini:  gemini 실행 후 Google 계정 로그인
-           python scripts/run_eval.py --backend gemini
+  Gemini:  agy 실행 후 Google 계정 로그인 (Gemini CLI 후속, 개인 로그인은 gemini 명령에서 종료)
+           python scripts/run_eval.py --backend agy
 
 API 키로 같은 조건 비교(시스템 프롬프트 지원, 토큰 스트리밍, 지연 측정 가능):
   ANTHROPIC_API_KEY=... python scripts/run_eval.py --backend anthropic --model <모델 ID>
@@ -25,7 +25,7 @@ from pathlib import Path
 
 from afterwhite.broadcast import react
 from afterwhite.canon import Canon
-from afterwhite.llm import (AnthropicAPIBackend, ClaudeCLIBackend, CodexCLIBackend, GeminiAPIBackend,
+from afterwhite.llm import (AgyCLIBackend, AnthropicAPIBackend, ClaudeCLIBackend, CodexCLIBackend, GeminiAPIBackend,
                             GeminiCLIBackend, OpenAIAPIBackend)
 from afterwhite.persona import load_spec
 
@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 async def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--backend", choices=["claude", "codex", "gemini", "anthropic", "openai", "gemini-api"], default="claude")
+    ap.add_argument("--backend", choices=["claude", "codex", "gemini", "agy", "anthropic", "openai", "gemini-api"], default="claude")
     ap.add_argument("--model", default=None, help="비우면 각 CLI의 기본 모델")
     ap.add_argument("--only", default=None, help="case id 하나만")
     ap.add_argument("--note", default="", help="이번 실행에서 바꾼 것")
@@ -43,7 +43,8 @@ async def main() -> None:
     args = ap.parse_args()
 
     api = {"anthropic": AnthropicAPIBackend, "openai": OpenAIAPIBackend, "gemini-api": GeminiAPIBackend}
-    cli = {"claude": ClaudeCLIBackend, "codex": CodexCLIBackend, "gemini": GeminiCLIBackend}
+    cli = {"claude": ClaudeCLIBackend, "codex": CodexCLIBackend, "gemini": GeminiCLIBackend,
+           "agy": AgyCLIBackend}
     if args.backend in api:
         if not args.model:
             raise SystemExit("API 백엔드는 --model 이 필요해요.")

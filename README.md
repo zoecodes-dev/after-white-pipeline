@@ -88,7 +88,7 @@
 |---|---|---|
 | Claude | Claude Code에서 `/login` (Claude 구독) | `python scripts/run_eval.py --backend claude --model sonnet` |
 | GPT | `codex login` (Sign in with ChatGPT) | `python scripts/run_eval.py --backend codex --model gpt-5` |
-| Gemini | `gemini` 실행 후 Google 계정 로그인 | `python scripts/run_eval.py --backend gemini` |
+| Gemini | `agy` 실행 후 Google 계정 로그인 (Gemini CLI 개인 로그인은 종료) | `python scripts/run_eval.py --backend agy --model gemini-4-hydrogen-low` |
 
 - 두 경로 모두 **본인 테스트 전용**이다. 다른 사람이 쓰는 배포 데모는 API 키 백엔드로 돌린다.
 - 조건 차이: Codex는 시스템 프롬프트 옵션이 없어 카드를 프롬프트 앞에 붙이고, 메시지가 완성된 뒤 한 번에 온다. 지연 수치는 백엔드끼리 직접 비교하지 않는다.
