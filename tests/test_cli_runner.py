@@ -59,3 +59,13 @@ def test_claude_parser_on_real_output():
             final = fin
     assert parts and final
     assert "".join(parts).strip() == final.strip()
+
+
+def test_codex_parser_on_real_output():
+    """codex exec --json 실제 출력(2026-12-07, love_01). 메시지는 item.completed 한 번에 온다."""
+    from pathlib import Path
+    from afterwhite.llm import parse_codex_json_line
+    lines = (Path(__file__).parent / "fixtures" / "codex_exec_love01.jsonl").read_text(encoding="utf-8").splitlines()
+    texts = [t for t in map(parse_codex_json_line, lines) if t]
+    assert len(texts) == 1
+    assert texts[0].startswith("위드님, 소매는")

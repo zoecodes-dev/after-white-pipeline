@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"00000000-0000-0000-0000-000000000000"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"위드님, 소매는 단정히 접고 손 흔들어드릴게요 ✦ / 여기 계신 위드님 모두에게 인사가 닿았으면 좋겠어요 ✦"}}
+{"type":"turn.completed","usage":{"input_tokens":29249,"cached_input_tokens":7936,"cache_write_input_tokens":0,"output_tokens":162,"reasoning_output_tokens":114}}
