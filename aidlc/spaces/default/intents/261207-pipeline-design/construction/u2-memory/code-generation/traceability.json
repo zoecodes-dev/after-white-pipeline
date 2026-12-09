@@ -1,0 +1,18 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-memory",
+  "upstream_ids": [
+    "FR3.1",
+    "FR3.2",
+    "FR3.3",
+    "NFR1",
+    "NFR3"
+  ],
+  "coverage": [
+    { "id": "FR3.1", "status": "OK", "target": "src/afterwhite/memory.py" },
+    { "id": "FR3.2", "status": "OK", "target": "src/afterwhite/memory.py" },
+    { "id": "FR3.3", "status": "OK", "target": "src/afterwhite/world.py" },
+    { "id": "NFR1", "status": "OK", "target": "tests/test_memory.py" },
+    { "id": "NFR3", "status": "Deferred", "target": "백엔드의 토큰 사용량 보고만 만듦. 평가 실행별 기록과 비용 추정은 이후 단위에서 처리" }
+  ]
+}

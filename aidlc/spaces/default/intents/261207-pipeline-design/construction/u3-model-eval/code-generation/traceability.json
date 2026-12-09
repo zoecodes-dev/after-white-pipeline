@@ -1,0 +1,22 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-model-eval",
+  "upstream_ids": [
+    "FR5.1",
+    "FR5.2",
+    "FR5.3",
+    "FR5.5",
+    "NFR1",
+    "NFR3",
+    "NFR7"
+  ],
+  "coverage": [
+    { "id": "FR5.1", "status": "OK", "target": "src/afterwhite/evaluation.py" },
+    { "id": "FR5.2", "status": "OK", "target": "src/afterwhite/evaluation.py" },
+    { "id": "FR5.3", "status": "OK", "target": "scripts/run_eval.py" },
+    { "id": "FR5.5", "status": "OK", "target": "src/afterwhite/guard.py" },
+    { "id": "NFR1", "status": "OK", "target": "tests/test_evaluation.py" },
+    { "id": "NFR3", "status": "OK", "target": "src/afterwhite/evaluation.py" },
+    { "id": "NFR7", "status": "OK", "target": "src/afterwhite/evaluation.py" }
+  ]
+}

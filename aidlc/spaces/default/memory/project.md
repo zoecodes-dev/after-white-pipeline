@@ -25,7 +25,9 @@
 
 ## Testing Posture
 
-<!-- Project-specific specialisation. -->
+- **Methodology**: TDD
+- **Ordering**: 테스트를 먼저 쓰고 실패를 확인한 뒤 구현하고 정리한다.
+- `pytest`가 통과한 상태로만 커밋한다. (출처: 루트 `CLAUDE.md`)
 
 ## Guard Policy
 

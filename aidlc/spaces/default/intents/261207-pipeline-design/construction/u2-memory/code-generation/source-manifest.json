@@ -1,0 +1,19 @@
+{
+  "stage": "code-generation",
+  "unit": "u2-memory",
+  "version": 1,
+  "writes": [
+    { "path": "src/afterwhite/memory.py" },
+    { "path": "src/afterwhite/guard.py" },
+    { "path": "src/afterwhite/world.py" },
+    { "path": "src/afterwhite/llm.py" },
+    { "path": "src/afterwhite/broadcast.py" },
+    { "path": "schema.sql" },
+    { "path": "tests/test_guard.py" },
+    { "path": "tests/test_memory.py" },
+    { "path": "tests/test_world_store.py" },
+    { "path": "tests/test_usage.py" },
+    { "path": "tests/test_broadcast.py" },
+    { "path": "EXPERIMENTS.md" }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-canon-search",
+  "version": 1,
+  "writes": [
+    { "path": "src/afterwhite/embeddings.py" },
+    { "path": "src/afterwhite/ingest.py" },
+    { "path": "src/afterwhite/retrieval.py" },
+    { "path": "src/afterwhite/canon.py" },
+    { "path": "src/afterwhite/persona.py" },
+    { "path": "src/afterwhite/broadcast.py" },
+    { "path": "schema.sql" },
+    { "path": "pyproject.toml" },
+    { "path": "scripts/measure_retrieval.py" },
+    { "path": ".github/workflows/test.yml" },
+    { "path": "tests/conftest.py" },
+    { "path": "tests/test_embeddings.py" },
+    { "path": "tests/test_ingest.py" },
+    { "path": "tests/test_retrieval.py" },
+    { "path": "tests/test_persona.py" },
+    { "path": "tests/test_broadcast.py" },
+    { "path": "EXPERIMENTS.md" }
+  ]
+}

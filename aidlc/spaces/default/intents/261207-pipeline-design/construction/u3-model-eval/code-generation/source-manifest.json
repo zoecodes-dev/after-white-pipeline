@@ -1,0 +1,13 @@
+{
+  "stage": "code-generation",
+  "unit": "u3-model-eval",
+  "version": 1,
+  "writes": [
+    { "path": "src/afterwhite/evaluation.py" },
+    { "path": "src/afterwhite/guard.py" },
+    { "path": "scripts/run_eval.py" },
+    { "path": "tests/test_evaluation.py" },
+    { "path": "tests/test_guard.py" },
+    { "path": "EXPERIMENTS.md" }
+  ]
+}
