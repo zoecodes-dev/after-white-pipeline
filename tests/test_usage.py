@@ -1,0 +1,87 @@
+"""백엔드 토큰 사용량 보고 시험. 가짜 client를 주입하고 실제 API는 부르지 않는다."""
+import asyncio
+import inspect
+from types import SimpleNamespace as NS
+
+from afterwhite import llm
+from afterwhite.llm import AnthropicAPIBackend, FakeBackend, GeminiAPIBackend, OpenAIAPIBackend, Usage
+
+
+async def agen(*items):
+    for item in items:
+        yield item
+
+
+def run(backend):
+    got = []
+
+    async def go():
+        return "".join([t async for t in backend.stream("카드", "답장", got.append)])
+
+    return asyncio.run(go()), got
+
+
+def openai_client(*events):
+    async def create(**kwargs):
+        return agen(*events)
+
+    return NS(responses=NS(create=create))
+
+
+def gemini_client(*chunks):
+    async def generate_content_stream(**kwargs):
+        return agen(*chunks)
+
+    return NS(aio=NS(models=NS(generate_content_stream=generate_content_stream)))
+
+
+def anthropic_client(usage):
+    class Stream:
+        text_stream = None
+
+        async def __aenter__(self):
+            self.text_stream = agen("안", "녕")
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def get_final_message(self):
+            return NS(usage=usage)
+
+    return NS(messages=NS(stream=lambda **kwargs: Stream()))
+
+
+def test_every_backend_accepts_on_usage():
+    backends = [c for name, c in vars(llm).items() if name.endswith("Backend") and name != "Backend"]
+    assert len(backends) == 8
+    for cls in backends:
+        assert inspect.signature(cls.stream).parameters["on_usage"].default is None, cls.__name__
+
+
+def test_openai_reports_usage_once_at_the_end():
+    done = NS(type="response.completed", response=NS(usage=NS(input_tokens=11, output_tokens=3)))
+    backend = OpenAIAPIBackend("m", client=openai_client(NS(type="response.output_text.delta", delta="안녕"), done))
+    assert run(backend) == ("안녕", [Usage(11, 3)])
+
+
+def test_anthropic_counts_cached_input_too():
+    usage = NS(input_tokens=5, output_tokens=2, cache_creation_input_tokens=None, cache_read_input_tokens=100)
+    assert run(AnthropicAPIBackend("m", client=anthropic_client(usage))) == ("안녕", [Usage(105, 2)])
+
+
+def test_gemini_reports_the_last_cumulative_count():
+    def chunk(text, out, thoughts=None):
+        return NS(text=text, usage_metadata=NS(prompt_token_count=7, candidates_token_count=out,
+                                               thoughts_token_count=thoughts))
+
+    backend = GeminiAPIBackend("m", client=gemini_client(chunk("안", 1), chunk("녕", 2, 4)))
+    assert run(backend) == ("안녕", [Usage(7, 6)])
+
+
+def test_missing_usage_stays_unknown():
+    openai = OpenAIAPIBackend("m", client=openai_client(NS(type="response.completed")))
+    gemini = GeminiAPIBackend("m", client=gemini_client(NS(text="안녕")))
+    assert run(openai) == ("", [])
+    assert run(gemini) == ("안녕", [])
+    assert run(FakeBackend("안녕")) == ("안녕", [])

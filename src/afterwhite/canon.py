@@ -4,6 +4,7 @@ DB에 넣기 전 단계에서도 같은 규칙을 쓸 수 있도록 순수 파�
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass, field
 from enum import Enum
@@ -44,7 +45,10 @@ class Canon:
 
     @classmethod
     def load(cls, path: str | Path) -> "Canon":
-        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        return cls.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
+
+    @classmethod
+    def from_dict(cls, raw: dict) -> "Canon":
         canon = cls(
             entities={e["entity_id"]: e for e in raw["entities"]},
             episodes=raw["episodes"],
@@ -90,3 +94,25 @@ class Canon:
 
 def statements(facts: Iterable[Fact]) -> list[str]:
     return [f.statement for f in facts]
+
+
+def fact_key(entity_id: str, statement: str) -> str:
+    """사실의 고정 키. DB의 facts.fact_key와 지식 한계 제외 목록이 같이 쓴다."""
+    return hashlib.sha256(f"{entity_id}\x00{statement}".encode()).hexdigest()
+
+
+def excluded_by_limits(canon: Canon, spec: dict, member_id: str) -> frozenset[str]:
+    """위드는 알아도 이 멤버는 모르는 사실의 fact_key. 검색과 "전부 넣기"가 같이 쓴다."""
+    limits = [k for k in spec.get("knowledge_limits", []) if member_id not in k["known_by"]]
+    return frozenset(
+        fact_key(f.entity_id, f.statement)
+        for f in canon.facts
+        if any(k["entity_id"] == f.entity_id and k["fact_contains"] in f.statement for k in limits)
+    )
+
+
+def speakable_facts(canon: Canon, spec: dict, member_id: str, published_seq: int) -> list[Fact]:
+    """팬에게 공개된 사실 중 이 멤버가 말해도 되는 것."""
+    excluded = excluded_by_limits(canon, spec, member_id)
+    return [f for f in canon.visible_facts(Audience.FAN, published_seq)
+            if fact_key(f.entity_id, f.statement) not in excluded]

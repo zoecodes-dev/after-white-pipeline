@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 
 
@@ -90,6 +91,53 @@ class WorldState:
             elif not self.can_hear(teller, event.participants[0]) and teller not in event.participants:
                 problems.append(f"{teller}는 이 사건을 알 수 없음: {event.summary}")
         return problems
+
+
+# 저장 (conn은 psycopg AsyncConnection) -----------------------------------------
+async def init_world(conn, spec: dict, published_seq: int) -> None:
+    """비어 있는 행만 초기값으로 채운다. 두 번 불러도 같다."""
+    world = WorldState.initial(spec, published_seq)
+    await conn.execute(
+        "INSERT INTO world_clock (time_of_day, weather) VALUES (%s, %s::jsonb) ON CONFLICT (id) DO NOTHING",
+        (world.time_of_day, json.dumps(world.weather, ensure_ascii=False)))
+    for member_id, state in world.members.items():
+        await conn.execute(
+            "INSERT INTO member_state (member_id, location) VALUES (%s, %s) ON CONFLICT (member_id) DO NOTHING",
+            (member_id, state.location))
+
+
+async def load_world(conn, spec: dict, published_seq: int) -> WorldState:
+    """위치는 저장값을 읽지 않고 공개 시점으로 계산한다. 멤버에게서 읽는 것은 awake, doing뿐이다."""
+    clock = await (await conn.execute("SELECT time_of_day, weather FROM world_clock")).fetchone()
+    world = WorldState.initial(spec, published_seq, *(clock or ()))
+    cursor = await conn.execute("SELECT member_id, awake, doing FROM member_state")
+    for member_id, awake, doing in await cursor.fetchall():
+        state = world.members[member_id]
+        state.awake, state.doing = awake, doing
+    return world
+
+
+async def apply_claim(conn, spec: dict, published_seq: int, claim: Claim) -> bool:
+    """자기 awake·doing은 갱신한다. 그 밖의 어긋난 말은 덮어쓰지 않고 모순으로 남긴다(남기면 True)."""
+    if claim.subject not in spec["members"] or claim.attr not in ("awake", "location", "doing"):
+        raise ValueError(f"알 수 없는 주장: {claim.subject}.{claim.attr}")
+    world = await load_world(conn, spec, published_seq)
+    if claim.speaker == claim.subject and claim.attr != "location":
+        # attr은 위에서 걸렀으므로 열 이름으로 써도 된다
+        await conn.execute(
+            f"INSERT INTO member_state (member_id, location, {claim.attr}) VALUES (%s, %s, %s) "
+            f"ON CONFLICT (member_id) DO UPDATE SET {claim.attr} = EXCLUDED.{claim.attr}, updated_at = now()",
+            (claim.subject, world.members[claim.subject].location, claim.value))
+        return False
+    actual = getattr(world.members[claim.subject], claim.attr)
+    # doing이 빈 값이면 "모름"이라 어긋날 수 없다.
+    # ponytail: 문자열이 같은지만 본다. 같은 뜻의 다른 표현도 모순이 된다. 잦으면 판정 모델로 바꾼다.
+    if actual == "" or not world.check_claim(claim):
+        return False
+    await conn.execute(
+        "INSERT INTO world_contradictions (speaker, subject, attr, claimed, actual) VALUES (%s, %s, %s, %s, %s)",
+        (claim.speaker, claim.subject, claim.attr, str(claim.value), str(actual)))
+    return True
 
 
 def resolve_locations(spec: dict, published_seq: int) -> dict[str, str]:

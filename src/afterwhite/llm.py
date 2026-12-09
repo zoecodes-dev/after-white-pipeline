@@ -21,14 +21,28 @@ import asyncio
 import json
 import os
 import shutil
-from typing import AsyncIterator, Protocol, TextIO
+from dataclasses import dataclass
+from typing import AsyncIterator, Callable, Protocol, TextIO
+
+
+@dataclass(frozen=True)
+class Usage:
+    input_tokens: int
+    output_tokens: int
+
+
+OnUsage = Callable[[Usage], None]
 
 
 class Backend(Protocol):
     name: str
 
-    def stream(self, system: str, prompt: str) -> AsyncIterator[str]:
-        """텍스트 조각을 생성되는 대로 흘려보낸다."""
+    def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
+        """텍스트 조각을 생성되는 대로 흘려보낸다.
+
+        on_usage는 API 백엔드만 스트림 끝에 한 번 부른다. 안 부르면 사용량은 "알 수 없음"이다.
+        값을 객체에 남기지 않아 백엔드 하나를 함께 써도 섞이지 않는다.
+        """
         ...
 
 
@@ -105,7 +119,7 @@ class ClaudeCLIBackend:
             args += ["--model", self.model]
         return args
 
-    async def stream(self, system: str, prompt: str) -> AsyncIterator[str]:
+    async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
         env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}  # 구독 로그인 경로 강제
         got_partial = False
         async for line in _run_cli(self._args(system, prompt), env, self.timeout, raw_log=self.raw_log):
@@ -171,7 +185,7 @@ class CodexCLIBackend:
             args += ["-m", self.model]
         return args + [full]
 
-    async def stream(self, system: str, prompt: str) -> AsyncIterator[str]:
+    async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
         import tempfile
         env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "CODEX_API_KEY")}  # ChatGPT 로그인 경로 강제
         with tempfile.TemporaryDirectory() as workdir:
@@ -228,7 +242,7 @@ class GeminiCLIBackend:
             args += ["-m", self.model]
         return args
 
-    async def stream(self, system: str, prompt: str) -> AsyncIterator[str]:
+    async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
         import tempfile
         env = {k: v for k, v in os.environ.items() if k not in ("GEMINI_API_KEY", "GOOGLE_API_KEY")}  # 계정 로그인 강제
         with tempfile.TemporaryDirectory() as workdir:
@@ -304,7 +318,7 @@ class AgyCLIBackend:
             args += ["--model", self.model]
         return args
 
-    async def stream(self, system: str, prompt: str) -> AsyncIterator[str]:
+    async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
         import tempfile
         env = {k: v for k, v in os.environ.items() if k not in ("GEMINI_API_KEY", "GOOGLE_API_KEY")}
         with tempfile.TemporaryDirectory() as workdir:
@@ -345,13 +359,15 @@ def parse_agy_json_line(line: str) -> tuple[str, str | None]:
 class AnthropicAPIBackend:
     name = "anthropic-api"
 
-    def __init__(self, model: str, max_tokens: int = 400):
-        import anthropic  # 선택 의존성
-        self.client = anthropic.AsyncAnthropic()
+    def __init__(self, model: str, max_tokens: int = 400, client=None):
+        if client is None:
+            import anthropic  # 선택 의존성
+            client = anthropic.AsyncAnthropic()
+        self.client = client
         self.model = model
         self.max_tokens = max_tokens
 
-    async def stream(self, system: str, prompt: str) -> AsyncIterator[str]:
+    async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
         async with self.client.messages.stream(
             model=self.model,
             max_tokens=self.max_tokens,
@@ -361,6 +377,11 @@ class AnthropicAPIBackend:
         ) as s:
             async for text in s.text_stream:
                 yield text
+            if on_usage:
+                u = (await s.get_final_message()).usage
+                # input_tokens에는 캐시에 쓰고 읽은 몫이 빠져 있다
+                cached = (u.cache_creation_input_tokens or 0) + (u.cache_read_input_tokens or 0)
+                on_usage(Usage(u.input_tokens + cached, u.output_tokens))
 
 
 class OpenAIAPIBackend:
@@ -380,7 +401,7 @@ class OpenAIAPIBackend:
         self.model = model
         self.max_output_tokens = max_output_tokens
 
-    async def stream(self, system: str, prompt: str) -> AsyncIterator[str]:
+    async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
         events = await self.client.responses.create(
             model=self.model,
             instructions=system,
@@ -395,6 +416,10 @@ class OpenAIAPIBackend:
                 yield ev.delta
             elif etype in ("response.failed", "error"):
                 raise RuntimeError(f"OpenAI 응답 실패: {ev}")
+            elif etype in ("response.completed", "response.incomplete"):  # 길이 상한에 걸려도 과금된다
+                u = getattr(getattr(ev, "response", None), "usage", None)
+                if u and on_usage:
+                    on_usage(Usage(u.input_tokens, u.output_tokens))
 
 
 class GeminiAPIBackend:
@@ -410,15 +435,20 @@ class GeminiAPIBackend:
         self.model = model
         self.max_output_tokens = max_output_tokens
 
-    async def stream(self, system: str, prompt: str) -> AsyncIterator[str]:
+    async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
         config = {"system_instruction": system, "max_output_tokens": self.max_output_tokens}
         stream = await self.client.aio.models.generate_content_stream(
             model=self.model, contents=prompt, config=config,
         )
+        usage = None
         async for chunk in stream:
+            usage = getattr(chunk, "usage_metadata", None) or usage  # 누적값이라 마지막 것만 쓴다
             text = getattr(chunk, "text", None)
             if text:
                 yield text
+        if usage and on_usage:
+            out = (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)  # 생각 토큰도 출력 과금
+            on_usage(Usage(usage.prompt_token_count or 0, out))
 
 
 class FakeBackend:
@@ -428,7 +458,7 @@ class FakeBackend:
         self.reply, self.chunk, self.delay = reply, chunk, delay
         self.calls: list[tuple[str, str]] = []
 
-    async def stream(self, system: str, prompt: str) -> AsyncIterator[str]:
+    async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
         self.calls.append((system, prompt))
         for i in range(0, len(self.reply), self.chunk):
             if self.delay:

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from afterwhite.canon import Canon
+from afterwhite.canon import Audience, Canon
 from afterwhite.checks import check, register_of
 from afterwhite.persona import load_spec, system_card, turn_reminder
 from afterwhite.world import Claim, MemberEvent, WorldState
@@ -93,6 +93,31 @@ def test_anjo_alone_after_08(canon, spec):
     assert "혼자" not in system_card(canon, spec, "anjo", 7)
     assert "혼자" in system_card(canon, spec, "anjo", 8)
     assert "닿지 않는다" in system_card(canon, spec, "hanbi", 8)
+
+
+# 사실 공급원: 받은 문장도 다시 거른다 ----------------------------------------
+@pytest.mark.parametrize("seq", range(0, 9))
+@pytest.mark.parametrize("member_id", MEMBERS)
+def test_leaky_fact_source_cannot_put_hidden_facts_in_card(canon, spec, member_id, seq):
+    # 회귀: DB 사본이 낡아 모든 문장이 올라와도 카드는 "전부 넣기"와 같아야 한다
+    leaked = [f.statement for f in canon.facts]
+    card = system_card(canon, spec, member_id, seq, facts=leaked)
+    for f in canon.hidden_from_fans(seq):
+        assert f.statement not in card
+    assert card == system_card(canon, spec, member_id, seq)
+
+
+def test_card_holds_only_the_given_facts_in_rank_order(canon, spec):
+    first, second, third = [f.statement for f in canon.visible_facts(Audience.FAN, 6)][:3]
+    card = system_card(canon, spec, "hanbi", 6, facts=[second, first, second])
+    assert f"- {second}\n- {first}\n" in card
+    assert card.count(second) == 1 and third not in card
+
+
+def test_card_with_no_facts_stays_off_the_world(canon, spec):
+    card = system_card(canon, spec, "hanbi", 8, facts=[])
+    assert "세계 이야기는 하지 않는다" in card
+    assert not any(f.statement in card for f in canon.facts)
 
 
 def test_turn_reminder_is_short(spec):

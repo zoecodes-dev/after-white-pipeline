@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .canon import Audience, Canon
+from .canon import Canon, speakable_facts
 from .world import resolve_locations
 
 EMOTION_LABELS = {"praised": "칭찬받을 때", "fan_struggling": "위드가 힘들 때", "fear_touched": "두려움을 건드렸을 때"}
@@ -41,20 +41,21 @@ def validate_spec(spec: dict) -> None:
         raise ValueError("페르소나 명세 검증 실패:\n" + "\n".join(problems))
 
 
-def _member_facts(canon: Canon, spec: dict, member_id: str, published_seq: int) -> list[str]:
-    """팬에게 공개된 사실 중 이 멤버가 말해도 되는 것."""
-    limits = [k for k in spec.get("knowledge_limits", []) if member_id not in k["known_by"]]
-    lines = []
-    for f in canon.visible_facts(Audience.FAN, published_seq):
-        # 위드는 알아도 멤버는 모르는 사실은 빼서, 멤버가 단정하지 않게 한다
-        if any(k["entity_id"] == f.entity_id and k["fact_contains"] in f.statement for k in limits):
-            continue
-        lines.append(f"- {f.statement}")
-    return lines
+def _member_facts(canon: Canon, spec: dict, member_id: str, published_seq: int,
+                  facts: list[str] | None) -> list[str]:
+    """카드에 넣을 사실 줄. 검색이 준 문장도 말해도 되는 것만 남긴다(DB 사본이 낡아도 새지 않게)."""
+    # 위드는 알아도 멤버는 모르는 사실은 빼서, 멤버가 단정하지 않게 한다
+    allowed = [f.statement for f in speakable_facts(canon, spec, member_id, published_seq)]
+    if facts is not None:
+        ok = set(allowed)
+        allowed = [s for s in dict.fromkeys(facts) if s in ok]
+    return [f"- {s}" for s in allowed]
 
 
-def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int) -> str:
-    m = spec["members"][member_id]
+def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
+                facts: list[str] | None = None) -> str:
+    """facts=None이면 말해도 되는 사실 전부, 목록이면 그중 해당하는 것만(빈 목록 = 사실 없음)."""
+    m =spec["members"][member_id]
     name = canon.entities[member_id]["name"]
     fan = spec["fan_name"]["ko"]
     loc = resolve_locations(spec, published_seq)
@@ -86,7 +87,7 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int) ->
         "[감정 반응]\n" + "\n".join(f"- {EMOTION_LABELS[k]}: {v}" for k, v in m["emotion"].items()),
         "\n[관계]\n" + ("\n".join(rels) if rels else "- (없음)"),
         f"\n[지금 있는 곳] {place_line}",
-        "\n[네가 아는 세계: 위드가 본 데까지만]\n" + ("\n".join(_member_facts(canon, spec, member_id, published_seq)) or "- 아직 아무것도 공개되지 않았다. 세계 이야기는 하지 않는다."),
+        "\n[네가 아는 세계: 위드가 본 데까지만]\n" + ("\n".join(_member_facts(canon, spec, member_id, published_seq, facts)) or "- 아직 아무것도 공개되지 않았다. 세계 이야기는 하지 않는다."),
         "\n[지킬 것]",
         f"- {spec['global_rules']['secrets']}",
         f"- {spec['global_rules']['other_members_symbols']}",

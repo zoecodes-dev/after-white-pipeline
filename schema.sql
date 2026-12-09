@@ -5,6 +5,7 @@
 --   3) 팬(fan): 팬별 대화 기억.
 
 CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;   -- 키워드 검색
 
 -- 편과 단계 ---------------------------------------------------------------
 CREATE TABLE stages (
@@ -40,6 +41,7 @@ CREATE TABLE entities (
 -- 정본 사실: 한 줄짜리 사실 단위. 바뀌면 새 행을 만들고 이전 행을 supersede.
 CREATE TABLE facts (
     fact_id        BIGSERIAL PRIMARY KEY,
+    fact_key       TEXT UNIQUE NOT NULL,         -- entity_id와 문장의 해시 (canon.fact_key)
     entity_id      TEXT NOT NULL REFERENCES entities,
     statement      TEXT NOT NULL,
     layer          TEXT NOT NULL CHECK (layer IN ('canon','production')),
@@ -75,9 +77,12 @@ CREATE TABLE chunks (
     decision_id     BIGINT REFERENCES decisions,
     episode_code    TEXT REFERENCES episodes,
     reveal_after_seq SMALLINT,                    -- facts와 같은 규칙. NULL = 제작 전용
-    embedding       vector(1024) NOT NULL
+    embed_model     TEXT NOT NULL,                -- 다른 모델의 벡터는 서로 비교하지 않는다
+    embedding       vector(1024) NOT NULL,
+    UNIQUE (fact_id, embed_model)
 );
 CREATE INDEX chunks_embedding_idx ON chunks USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX chunks_content_trgm_idx ON chunks USING gin (content gin_trgm_ops);
 
 -- 팬 메모리 ---------------------------------------------------------------
 CREATE TABLE fans (
@@ -92,11 +97,24 @@ CREATE TABLE fan_memories (
     member_id     TEXT NOT NULL REFERENCES entities,   -- 어느 멤버와의 대화에서 생긴 기억인지
     content       TEXT NOT NULL,                        -- "시험 기간이라고 했음"
     salience      REAL NOT NULL DEFAULT 0.5,            -- 회상 우선순위
+    embed_model   TEXT NOT NULL,                        -- 다른 모델의 벡터는 서로 비교하지 않는다
     embedding     vector(1024) NOT NULL,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     last_used_at  TIMESTAMPTZ
 );
 CREATE INDEX fan_memories_fan_idx ON fan_memories (fan_id, member_id);
+
+-- 멤버 기억: 방송에서 실제로 보낸 말 ----------------------------------------
+CREATE TABLE member_memories (
+    memory_id     BIGSERIAL PRIMARY KEY,
+    member_id     TEXT NOT NULL REFERENCES entities,
+    content       TEXT NOT NULL,
+    published_seq SMALLINT NOT NULL,                    -- 이보다 이른 공개 시점에서는 꺼내지 않는다
+    embed_model   TEXT NOT NULL,
+    embedding     vector(1024) NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX member_memories_seq_idx ON member_memories (member_id, published_seq);
 
 -- 검색 규칙 (애플리케이션에서 사용) ---------------------------------------
 -- 페르소나 챗봇:  scope IN ('canon','lyrics')
@@ -136,6 +154,17 @@ CREATE TABLE member_events (
     perspectives  JSONB NOT NULL DEFAULT '{}',                   -- {"ver": "...", "hyun": "..."}
     reveal_after_seq SMALLINT,                                   -- 정본 사실과 같은 규칙
     happened_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 멤버 간 모순: 세계 상태를 덮어쓰지 않고 남긴다
+CREATE TABLE world_contradictions (
+    contradiction_id BIGSERIAL PRIMARY KEY,
+    speaker       TEXT NOT NULL REFERENCES entities,
+    subject       TEXT NOT NULL REFERENCES entities,
+    attr          TEXT NOT NULL CHECK (attr IN ('awake','location','doing')),
+    claimed       TEXT NOT NULL,
+    actual        TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- 방송 ---------------------------------------------------------------------

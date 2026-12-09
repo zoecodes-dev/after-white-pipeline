@@ -6,10 +6,15 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-db = ["psycopg[binary]>=3.2", "pgvector>=0.3"]
+db = ["psycopg[binary,pool]>=3.2", "pgvector>=0.3"]
+local = ["sentence-transformers>=3"]
 llm = ["anthropic>=0.40", "openai>=1.60", "google-genai>=1.0"]
 dev = ["pytest>=8"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+markers = [
+    "db: 실제 PostgreSQL(pgvector)이 필요한 시험 (DATABASE_URL)",
+    "handwritten: 사람이 본문을 쓸 때까지 건너뛰는 시험",
+]
