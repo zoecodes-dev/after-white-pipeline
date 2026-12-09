@@ -75,3 +75,21 @@ def test_make_embedder_by_name():
     assert make_embedder("bge-m3").name == "bge-m3"   # 만들 때는 모델을 읽지 않는다
     with pytest.raises(ValueError, match="word2vec"):
         make_embedder("word2vec")
+
+
+def test_bge_m3_uses_ollama_when_env_set(monkeypatch):
+    import io
+    import json
+
+    from afterwhite import embeddings
+
+    seen = {}
+
+    def fake_urlopen(req, timeout):
+        seen["url"], seen["body"] = req.full_url, json.loads(req.data)
+        return io.BytesIO(json.dumps({"embeddings": [[0.5] * 1024]}).encode())
+
+    monkeypatch.setenv("BGE_M3_BACKEND", "ollama")
+    monkeypatch.setattr(embeddings.urllib.request, "urlopen", fake_urlopen)
+    assert run(BgeM3Embedder().embed(["x"])) == [[0.5] * 1024]
+    assert seen["url"].endswith("/api/embed") and seen["body"] == {"model": "bge-m3", "input": ["x"]}

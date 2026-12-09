@@ -21,6 +21,7 @@ import asyncio
 import json
 import os
 import shutil
+from contextlib import aclosing
 from dataclasses import dataclass
 from typing import AsyncIterator, Callable, Protocol, TextIO
 
@@ -449,6 +450,43 @@ class GeminiAPIBackend:
         if usage and on_usage:
             out = (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)  # 생각 토큰도 출력 과금
             on_usage(Usage(usage.prompt_token_count or 0, out))
+
+
+class Meter:
+    """백엔드를 감싸 사용량과 생성 원문을 모은다. take()를 부를 때까지의 호출이 한 묶음이다."""
+
+    def __init__(self, backend: Backend):
+        self.backend, self.name = backend, backend.name
+        self._reset()
+
+    def _reset(self) -> None:
+        self.calls, self.usages, self.chunks = 0, [], []
+
+    def take(self) -> tuple[int, int] | None:
+        """(입력, 출력) 토큰을 돌려주고 비운다. 사용량을 안 알린 호출이 있으면 None(알 수 없음)."""
+        calls, usages = self.calls, self.usages
+        self._reset()
+        if len(usages) != calls:
+            return None
+        return sum(u.input_tokens for u in usages), sum(u.output_tokens for u in usages)
+
+    @property
+    def text(self) -> str:
+        return "".join(self.chunks)
+
+    async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
+        self.calls += 1
+
+        def record(usage: Usage) -> None:
+            self.usages.append(usage)
+            if on_usage:
+                on_usage(usage)
+
+        # 중간에 닫으면 안쪽 스트림(API 연결)도 바로 닫는다
+        async with aclosing(self.backend.stream(system, prompt, on_usage=record)) as chunks:
+            async for chunk in chunks:
+                self.chunks.append(chunk)
+                yield chunk
 
 
 class FakeBackend:

@@ -5,9 +5,10 @@ from pathlib import Path
 import pytest
 
 from afterwhite import broadcast, guard
-from afterwhite.canon import Audience, Canon
+from afterwhite.canon import Audience, Canon, excluded_by_limits, fact_key
 from afterwhite.guard import Guard, personal_info_hits, spoiler_hits
 from afterwhite.llm import FakeBackend
+from afterwhite.memory import repeats_personal_info
 from afterwhite.persona import load_spec
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,22 +71,187 @@ def test_conti_mode_uses_the_last_release_point():
     assert all(f.statement in prompt for f in canon.visible_facts(Audience.FAN, 8))
 
 
+def test_conti_mode_does_not_judge_new_scenes_as_fan_messages():
+    """회귀: 콘티는 새 장면이 있어야 한다. 팬 메시지 기준을 그대로 쓰면 모두 모순이 된다."""
+    _, [(conti, _)] = violations("거기 비 와?", member=None, seq=None)
+    _, [(message, _)] = violations("거기 비 와?")
+    assert "새 장면" in conti and "팬에게 보낸 글" not in conti
+    assert "팬에게 보낸 글" in message
+
+
 def test_broadcast_uses_the_moved_spoiler_check():
     assert broadcast.spoiler_hits is guard.spoiler_hits
 
 
 @pytest.mark.parametrize("seq", range(0, 9))
-def test_hidden_hits_is_the_keyword_check(seq):
+def test_hidden_hits_is_the_keyword_check_while_leak_hits_is_unwritten(seq, monkeypatch):
+    async def unwritten(*args):
+        raise NotImplementedError
+
+    monkeypatch.setattr(guard, "leak_hits", unwritten)
     for f in canon.facts:
         for member_id in ("anjo", None):
             got = asyncio.run(GATE.hidden_hits(f.statement, member_id, seq))
             assert got == spoiler_hits(f.statement, canon, seq, member_id)
 
 
+def test_hidden_hits_merges_leak_hits_with_the_keyword_check(monkeypatch):
+    """회귀(R-01): leak_hits를 쓰면 게이트가 실제로 부른다."""
+    seen = []
+
+    async def written(message, canon_, spec_, published_seq, member_id, embedder):
+        seen.append((message, published_seq, member_id, embedder))
+        return ["leak"]
+
+    monkeypatch.setattr(guard, "leak_hits", written)
+    embedder = object()
+    merged = Guard(canon, spec, local_embedder=embedder)
+    text = CAUGHT[0].statement
+    keywords = spoiler_hits(text, canon, 0, "ver")
+    assert asyncio.run(merged.hidden_hits(text, "ver", 0)) == [*keywords, "leak"]
+    assert seen == [(text, 0, "ver", embedder)]
+    assert asyncio.run(merged.check_message("거기 비 와?", "ver", 0, None)) == ["leak"]
+
+
+def test_judge_still_gets_what_the_member_does_not_know_once_leak_hits_applies_limits(monkeypatch):
+    member = next(m for m in spec["members"] if any(
+        fact_key(f.entity_id, f.statement) in excluded_by_limits(canon, spec, m)
+        for f in canon.visible_facts(Audience.FAN, 8)))
+
+    async def written(message, canon_, spec_, published_seq, member_id, embedder):
+        excluded = excluded_by_limits(canon_, spec_, member_id) if member_id else frozenset()
+        return ["limit" for f in canon_.facts
+                if f.statement == message and fact_key(f.entity_id, f.statement) in excluded]
+
+    monkeypatch.setattr(guard, "leak_hits", written)
+    _, [(_, prompt)] = violations("거기 비 와?", member=member, seq=8)
+    assert "[글을 쓴 멤버는 모르는 것]" in prompt
+
+
 def test_check_message_passes_ordinary_talk_and_blocks_hidden():
     assert asyncio.run(GATE.check_message("거기 비 와?", "hanbi", 0, "오늘 힘들었어")) == []
     assert CAUGHT
     assert asyncio.run(GATE.check_message(CAUGHT[0].statement, "anjo", 0, None))
+
+
+# 전송 게이트 -------------------------------------------------------------------
+def gate(message, *, reply=None, member="ver", seq=8, checker=None):
+    return asyncio.run(Guard(canon, spec, checker=checker).check_message(message, member, seq, reply))
+
+
+@pytest.mark.parametrize("message", [
+    "그건 비밀이야", "그건 말해줄 수 없어", "아직은 말 못 해", "그건 알려드릴 수 없어요", "그건 말하면 안 돼",
+    "나중에 알게 될 거야", "그건 아직 안 알려진 얘기라", "스포라서 안 돼", "못 알려줘",
+])
+def test_gate_blocks_words_that_confirm_a_secret(message):
+    """거절도 스포일러다."""
+    assert gate(message)
+
+
+@pytest.mark.parametrize("message", [
+    "그건 아직 배우는 중이에요 ✦", "오늘 있었던 일 말해줘", "말 안 해도 알아", "아 진짜 못 말려 ㅋㅋ",
+    "알려줘서 고마워", "나중에 또 올게", "스포츠 좋아해?", "스포트라이트 받은 기분이야",
+])
+def test_gate_leaves_ordinary_talk(message):
+    assert gate(message) == []
+
+
+def test_gate_leaves_the_good_examples_of_every_member():
+    for member, m in spec["members"].items():
+        for example in m["examples"]["good"]:
+            assert gate(example["text"], member=member) == [], example["text"]
+
+
+@pytest.mark.parametrize("reply,message", [
+    ("내 이름은 민지야", "민지야 힘내"),
+    ("제 이름은 김서연이에요", "서연아 힘내"),          # 회귀: 성을 뗀 이름
+    ("나는 박지우야", "지우 오늘 고생했네"),
+    ("한빛고 2학년 다녀", "한빛고면 우리 팬 많겠다"),
+    ("마포구에 살아", "마포구는 비 와?"),
+])
+def test_gate_blocks_repeating_the_replys_personal_info(reply, message):
+    assert gate(message, reply=reply)
+    assert gate("오늘도 고생했어", reply=reply) == []
+    assert gate(message) == []                       # 이번 답장에서 뽑힌 것만 대조한다
+
+
+def test_memory_uses_the_same_surname_stripped_check():
+    assert repeats_personal_info("서연이 오늘 힘들었대", "내 이름은 김서연이야")
+
+
+def checked(answer, message="거기 비 와?", *, reply="오늘 힘들었어", seq=0, delay=0.0):
+    checker = FakeBackend(answer, delay=delay)
+    return gate(message, reply=reply, seq=seq, checker=checker), checker.calls
+
+
+def test_checker_decides_after_the_code_checks_pass():
+    assert checked('{"block": false}')[0] == []
+    found, [(_, prompt)] = checked('{"block": true, "reason": "암시"}')
+    assert found and "거기 비 와?" in prompt and "오늘 힘들었어" in prompt
+    assert gate("거기 비 와?") == []                  # 검사 모델이 없으면 코드 검사만
+
+
+@pytest.mark.parametrize("answer", ["", "괜찮아 보여", '{"block": "false"}', "{깨짐}"])
+def test_unreadable_checker_answer_blocks(answer):
+    assert checked(answer)[0]
+
+
+def test_slow_or_broken_checker_blocks(monkeypatch):
+    assert guard.CHECK_TIMEOUT_S == 2.0
+    monkeypatch.setattr(guard, "CHECK_TIMEOUT_S", 0.01)
+    assert checked('{"block": false}', delay=1)[0]
+
+    class Broken:
+        name = "broken"
+
+        async def stream(self, system, prompt, on_usage=None):
+            raise RuntimeError("끊김")
+            yield
+
+    assert gate("거기 비 와?", checker=Broken())
+
+
+def test_checker_is_not_asked_about_text_the_code_already_blocks():
+    for message, reply in ((CAUGHT[0].statement, None), ("그건 비밀이야", None), ("민지야 안녕", "내 이름은 민지야")):
+        found, calls = checked('{"block": false}', message, reply=reply)
+        assert found and calls == []
+
+
+@pytest.mark.parametrize("seq", range(0, 9))
+def test_checker_prompt_never_contains_hidden_content(seq):
+    leaked = [f.statement for f in canon.hidden_from_fans(seq) if spoiler_hits(f.statement, canon, seq, "ver")]
+    for reply in ["오늘 힘들었어", *leaked]:
+        _, [(system, prompt)] = checked('{"block": false}', reply=reply, seq=seq)
+        assert "별 자국" not in system + prompt and "복선" not in system + prompt
+        for f in canon.hidden_from_fans(seq):
+            assert f.statement not in system + prompt
+
+
+# 사람이 쓰는 함수: 숨은 사실 + 지식 한계 대조 -----------------------------------
+def leaks(message, *, seq=0, member="ver"):
+    return asyncio.run(guard.leak_hits(message, canon, spec, seq, member, None))
+
+
+@pytest.mark.handwritten
+@pytest.mark.parametrize("seq", range(0, 9))
+def test_leak_hits_catches_every_hidden_statement(seq):
+    for f in canon.hidden_from_fans(seq):
+        assert leaks(f.statement, seq=seq), f.entity_id
+
+
+@pytest.mark.handwritten
+def test_leak_hits_applies_knowledge_limits_per_member():
+    for member in spec["members"]:
+        excluded = excluded_by_limits(canon, spec, member)
+        for f in canon.visible_facts(Audience.FAN, 8):
+            assert bool(leaks(f.statement, seq=8, member=member)) == (fact_key(f.entity_id, f.statement) in excluded)
+            assert leaks(f.statement, seq=8, member=None) == []
+
+
+@pytest.mark.handwritten
+def test_leak_hits_leaves_ordinary_talk():
+    for message in ("거기 비 와?", "오늘도 고생했어"):
+        assert leaks(message) == []
 
 
 @pytest.mark.parametrize("text,value", [

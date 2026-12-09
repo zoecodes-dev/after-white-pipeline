@@ -1,0 +1,15 @@
+{
+  "stage": "code-generation",
+  "unit": "u5-production",
+  "version": 1,
+  "writes": [
+    { "path": "src/afterwhite/production.py" },
+    { "path": "scripts/draft_conti.py" },
+    { "path": "tests/test_production.py" },
+    { "path": "src/afterwhite/guard.py" },
+    { "path": "tests/test_guard.py" },
+    { "path": "pyproject.toml" },
+    { "path": ".github/workflows/test.yml" },
+    { "path": "EXPERIMENTS.md" }
+  ]
+}

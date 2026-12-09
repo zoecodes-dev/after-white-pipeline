@@ -189,6 +189,24 @@ CREATE TABLE fan_replies (
 );
 ALTER TABLE broadcasts ADD FOREIGN KEY (reply_id) REFERENCES fan_replies;
 
+-- 생성 한 번(답장 하나)의 실행 기록. 시작할 때 error='unfinished'로 넣고 끝나면 갱신한다.
+CREATE TABLE broadcast_runs (
+    run_id        BIGSERIAL PRIMARY KEY,
+    member_id     TEXT NOT NULL REFERENCES entities,
+    reply_id      BIGINT NOT NULL REFERENCES fan_replies,
+    reply_rank    SMALLINT NOT NULL,                             -- 묶음 안 순서. 0 = 첫 답장
+    published_seq SMALLINT NOT NULL,
+    status        TEXT NOT NULL CHECK (status IN ('error','timeout','blocked','sent')),
+    sent_count    SMALLINT NOT NULL DEFAULT 0,
+    blocked_count SMALLINT NOT NULL DEFAULT 0,
+    stage_ms      JSONB NOT NULL DEFAULT '{}',
+    tokens_in     INT,                                           -- NULL = 알 수 없음
+    tokens_out    INT,
+    error         TEXT,
+    started_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE broadcasts ADD COLUMN run_id BIGINT REFERENCES broadcast_runs;
+
 -- 단서 지급 기록: 누구에게 어떤 떡밥이 떨어졌나 (치우침 확인용)
 CREATE TABLE clue_drops (
     drop_id       BIGSERIAL PRIMARY KEY,

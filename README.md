@@ -2,8 +2,16 @@
 
 연재형 가상 아이돌 IP의 세계관을 장기 기억으로 관리하는 파이프라인. 같은 기억을 두 곳에서 쓴다.
 
-- **제작 에이전트**: 다음 편 콘티를 만들 때 정본·비공개 복선·결정 로그를 모두 보고, 설정과 어긋나는지 검사한다.
-- **페르소나 챗봇**: 멤버 다섯 명이 팬과 대화한다. 지금까지 공개된 편에서 알려진 사실만 말한다.
+- **제작 에이전트**: 다음 편 콘티 초안을 만들고 설정과 어긋나는지 검사한다. 프롬프트에는 비밀이 아닌 정본만 넣고, 비공개 복선과 결정 로그는 넣지 않는다.
+- **페르소나 방송**: 멤버 다섯 명이 버블형 방송으로 위드(팬) 모두에게 메시지를 보낸다. 답장 몇 개를 골라 반응하면 모두가 본다. 지금까지 공개된 편에서 알려진 사실만 말한다.
+
+## 설계 문서
+
+- [구조도와 단계 사이 인터페이스](aidlc/spaces/default/intents/261207-pipeline-design/inception/domain-design/components.md)
+- [설계 결정 기록(대안 비교)](aidlc/spaces/default/intents/261207-pipeline-design/inception/domain-design/decisions.md)
+- [`beauty_selection` 재사용 비교표](aidlc/spaces/default/intents/261207-pipeline-design/inception/domain-design/decisions.md#beauty_selection-재사용-비교표-fr72)
+- [단위 사이 계약(함수, 스키마, HTTP API, 지표)](aidlc/spaces/default/intents/261207-pipeline-design/inception/contract-design/contract-summary.md)
+- [실험 기록](EXPERIMENTS.md), [작업 단위](docs/units.md)
 
 ## 기억의 세 층
 
@@ -110,11 +118,37 @@ pip install -e ".[dev]"
 pytest
 ```
 
-## 다음 단계
+DB를 쓰는 명령은 pgvector가 있는 PostgreSQL이 필요하다. `local`은 로컬 임베딩(bge-m3)용이고, `EMBEDDER=openai`면 뺀다.
 
-1. 정본을 DB에 적재하고 사실·결정·가사·콘티를 청크로 임베딩
-2. 멤버별 페르소나 프롬프트를 정본에서 조립
-3. 팬 메모리 저장·회상
-4. 스트리밍 응답과 첫 토큰 지연 측정
-5. 평가 세트: 위 표 + "전부 넣기" 기준선 비교
-6. 제작 에이전트: 2단계 콘티 초안 생성과 정본 위반 검사
+```bash
+pip install -e ".[dev,llm,db,server,production,local]"
+
+# 적재
+psql "$DATABASE_URL" -f schema.sql
+python -m afterwhite.ingest
+
+# 방송 서버 (API 키 백엔드만)
+PUBLISHED_SEQ=4 BACKEND=openai MODEL=... SELECTOR_MODEL=... OPENAI_API_KEY=... \
+  uvicorn --factory afterwhite.server:create_app --timeout-graceful-shutdown 3
+
+# 평가: 이름에 eval이 든 전용 DB(schema.sql 적용). 실제 API는 비용이 든다
+EVAL_DATABASE_URL=... OPENAI_API_KEY=... python scripts/run_eval.py --backend openai \
+  --model <모델 ID> --judge-model <다른 모델 ID> --price-in <단가> --price-out <단가>
+
+# 평가 결과 표 (읽기만 한다)
+EVAL_DATABASE_URL=... python scripts/report.py --out runs/report.md
+
+# 방송 지연: 전용 DB(schema.sql 적용과 적재), 서버와 같은 환경 변수
+MEASURE_DATABASE_URL=... python scripts/measure_broadcast.py --rounds 3
+
+# 2단계 콘티 초안
+python scripts/draft_conti.py --backend claude --model sonnet
+```
+
+서버는 `guard.leak_hits`(사람이 쓰는 함수)가 비어 있으면 시작을 거절한다. 혼자 시험할 때만 `ALLOW_KEYWORD_GATE=1`을 준다.
+
+## 남은 것
+
+- 사람이 쓰는 함수: `guard.leak_hits`, `retrieval.py`의 검색 함수와 RRF. 그전에는 숨은 내용을 낱말로만 대조하고 `--retrieval hybrid`는 쓸 수 없다.
+- 실측: 실제 API로 평가와 지연 측정. 아직 표에 넣을 숫자가 없다.
+- 배포(bolt 8).

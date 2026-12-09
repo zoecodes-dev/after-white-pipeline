@@ -1,0 +1,366 @@
+"""HTTP·SSE·시작 조건 시험. 가짜 모델만 쓴다."""
+import asyncio
+import importlib.util
+import json
+import os
+import time
+import uuid
+from pathlib import Path
+
+import pytest
+
+if not os.environ.get("CI"):
+    pytest.importorskip("fastapi", reason="server extra 없음")
+
+from fastapi.testclient import TestClient
+
+from afterwhite import broadcast, guard, replies, server
+from afterwhite.broadcast import BroadcastStore, Event, Hub
+from afterwhite.embeddings import FakeEmbedder
+from afterwhite.ingest import ingest
+from afterwhite.llm import FakeBackend
+
+ROOT = Path(__file__).resolve().parents[1]
+SEED = json.loads((ROOT / "seed" / "canon.json").read_text(encoding="utf-8"))
+FAN = str(uuid.UUID(int=7))
+ENV = {"DATABASE_URL": "postgresql://nobody@127.0.0.1:1/none", "PUBLISHED_SEQ": "4", "BACKEND": "openai",
+       "MODEL": "m", "SELECTOR_MODEL": "s", "OPENAI_API_KEY": "시험용"}
+
+
+def app_for(url=None, allow="1"):
+    settings = server.load_settings(ENV | {"ALLOW_KEYWORD_GATE": allow} | ({"DATABASE_URL": url} if url else {}))
+    return server.create_app(settings, backend=FakeBackend("아 잠깐 / 시험 힘내"),
+                             selector=FakeBackend('{"picks": [1]}'), embedder=FakeEmbedder())
+
+
+# 시작 조건 -------------------------------------------------------------------
+@pytest.mark.parametrize("backend", ["claude", "codex", "gemini", "agy", "fake", ""])
+def test_server_rejects_cli_and_unknown_backends(backend):
+    with pytest.raises(ValueError):
+        server.load_settings(ENV | {"BACKEND": backend})
+
+
+@pytest.mark.parametrize("change", [
+    {"MODEL": ""}, {"SELECTOR_MODEL": ""}, {"DATABASE_URL": ""}, {"PUBLISHED_SEQ": ""}, {"PUBLISHED_SEQ": "99"},
+    {"PUBLISHED_SEQ": "-1"}, {"OPENAI_API_KEY": ""}, {"BACKEND": "anthropic"}, {"RETRIEVAL": "vector"},
+    {"EMBEDDER": "fake"},
+])
+def test_server_does_not_start_with_missing_or_bad_settings(change):
+    with pytest.raises(ValueError):
+        server.load_settings(ENV | change)
+
+
+def test_settings_defaults_and_no_secret_in_them():
+    settings = server.load_settings(ENV)
+    assert (settings.published_seq, settings.retrieval, settings.embedder, settings.checker_model) == (
+        4, "all", "bge-m3", None)
+    assert "시험용" not in repr(settings)
+    assert server.load_settings(ENV | {"CHECKER_MODEL": "c"}).checker_model == "c"
+
+
+async def _unwritten(*args):
+    raise NotImplementedError
+
+
+def test_server_refuses_to_start_while_leak_hits_is_unwritten(monkeypatch):
+    """회귀(R-01): 낱말 대조만으로는 다른 사람에게 열지 않는다."""
+    monkeypatch.setattr(guard, "leak_hits", _unwritten)
+    for allow in ("", "0", "true"):
+        with pytest.raises(ValueError, match="leak_hits"):
+            with TestClient(app_for(allow=allow)):
+                pass
+
+
+def test_keyword_gate_starts_only_with_the_flag_and_warns(monkeypatch, caplog):
+    monkeypatch.setattr(guard, "leak_hits", _unwritten)
+    assert not server.load_settings(ENV).allow_keyword_gate
+    asyncio.run(server.check_gate(server.load_settings(ENV | {"ALLOW_KEYWORD_GATE": "1"})))
+    assert "ALLOW_KEYWORD_GATE" in caplog.text
+
+
+def test_written_leak_hits_needs_no_flag(monkeypatch, caplog):
+    async def written(*args):
+        return []
+
+    monkeypatch.setattr(guard, "leak_hits", written)
+    asyncio.run(server.check_gate(server.load_settings(ENV)))
+    assert caplog.text == ""
+
+
+# POST /replies ----------------------------------------------------------------
+class _Intake:
+    def __init__(self, error=None):
+        self.got, self.error = [], error
+
+    async def accept(self, fan_id, to_member, body):
+        if self.error:
+            raise self.error
+        self.got.append((str(fan_id), to_member, body))
+
+
+def client_with(intake):
+    app = app_for()
+    app.state.station = type("Station", (), {"intake": intake})()
+    return TestClient(app)  # with 없이: 수명 주기(DB)를 돌리지 않는다
+
+
+def test_post_reply_validates_input_at_the_boundary():
+    intake = _Intake()
+    client = client_with(intake)
+    good = {"fan_id": FAN, "to_member": "ver", "body": "안녕"}
+    assert client.post("/replies", json=good).json() == {"accepted": True}
+    for bad in ({**good, "extra": 1}, {**good, "fan_id": "x"}, {**good, "to_member": "nobody"},
+                {**good, "body": ""}, {**good, "body": "   "}, {**good, "body": "가" * 301},
+                {**good, "body": "a\x00"}, {"fan_id": FAN, "body": "안녕"}):
+        assert client.post("/replies", json=bad).status_code == 422, bad
+    assert intake.got == [(FAN, "ver", "안녕")]
+
+
+def test_post_reply_storage_failure_is_503():
+    client = client_with(_Intake(ConnectionError("db down")))
+    response = client.post("/replies", json={"fan_id": FAN, "to_member": "ver", "body": "안녕"})
+    assert response.status_code == 503 and "db down" not in response.text
+
+
+def test_there_is_no_one_to_one_path():
+    assert {r.path for r in app_for().routes if hasattr(r, "methods")} >= {"/replies", "/stream", "/health"}
+    assert not any("{" in r.path for r in app_for().routes)   # 위드별 경로가 없다
+
+
+# SSE ----------------------------------------------------------------------------
+class _Store:
+    def __init__(self, count):
+        self.events = [Event(i, "ver", f"말 {i}", "now") for i in range(1, count + 1)]
+
+    async def after(self, last_id):
+        await asyncio.sleep(0.01)
+        return [e for e in self.events if e.broadcast_id > last_id]
+
+    async def save(self):
+        self.events.append(Event(len(self.events) + 1, "ver", "새 말", "now"))
+        return self.events[-1]
+
+    async def last_id(self):
+        return len(self.events)
+
+
+def ids(chunks):
+    return [int(c.split("\n")[0].removeprefix("id: ")) for c in chunks if c.startswith("id: ")]
+
+
+def test_stream_replays_then_follows_live_without_duplicates():
+    async def go():
+        hub, store, chunks = Hub(), _Store(3), []
+
+        async def watch():
+            async for chunk in server.sse(hub, store, 1, keepalive=0.05):
+                chunks.append(chunk)
+
+        viewer = asyncio.create_task(watch())
+        await asyncio.sleep(0)                 # 재전송 조회 중에
+        await hub.publish(store.save)          # 새 메시지가 끼어든다
+        await asyncio.sleep(0.12)
+        hub.close()
+        await viewer
+        return chunks, hub
+
+    chunks, hub = asyncio.run(go())
+    assert ids(chunks) == [2, 3, 4]
+    assert ": keepalive\n\n" in chunks and not hub.viewers
+    data = json.loads(chunks[1].split("data: ")[1])
+    assert chunks[1].startswith("id: 2\nevent: message\n") and set(data) == {"member_id", "body", "sent_at"}
+
+
+def test_stream_without_last_event_id_sends_only_new_messages():
+    async def go():
+        hub, store = Hub(), _Store(3)
+        chunks = server.sse(hub, store, None)
+        await anext(chunks)
+        await hub.publish(store.save)
+        return [await anext(chunks)]
+
+    assert ids(asyncio.run(go())) == [4]
+
+
+def test_a_viewer_with_no_message_yet_can_still_resume():
+    """회귀(R-04): 연결 때 받은 id로 재접속하면 사이 메시지를 받는다."""
+    async def go():
+        hub, store = Hub(), _Store(3)
+        first = server.sse(hub, store, None)
+        connected = await anext(first)
+        await first.aclose()
+        await hub.publish(store.save)          # 끊긴 사이
+        resume = int(connected.split("id: ")[1])
+        again = server.sse(hub, store, resume)
+        await anext(again)
+        return connected, [await anext(again)]
+
+    connected, missed = asyncio.run(go())
+    assert connected == ": connected\nid: 3\n\n" and ids(missed) == [4]
+
+
+@pytest.mark.parametrize("last_id", [None, 1])
+def test_a_stuck_lookup_ends_the_stream_and_frees_the_lock(last_id, monkeypatch):
+    monkeypatch.setattr(broadcast, "LOCKED_DB_TIMEOUT_S", 0.01)
+
+    class Stuck:
+        async def after(self, last_id):
+            await asyncio.sleep(10)
+
+        async def last_id(self):
+            await asyncio.sleep(10)
+
+    async def go():
+        hub = Hub()
+        chunks = [c async for c in server.sse(hub, Stuck(), last_id)]
+        return chunks, hub.lock.locked(), hub.viewers
+
+    assert asyncio.run(asyncio.wait_for(go(), 1)) == ([], False, set())
+
+
+# DB -----------------------------------------------------------------------------
+@pytest.fixture
+def seeded(db_url):
+    import psycopg
+
+    async def go():
+        async with await psycopg.AsyncConnection.connect(db_url, autocommit=True) as conn:
+            await ingest(conn, SEED, FakeEmbedder())
+
+    asyncio.run(go())
+    return db_url
+
+
+def rows(url, sql):
+    import psycopg
+
+    with psycopg.connect(url) as conn:
+        return conn.execute(sql).fetchall()
+
+
+def test_health_checks_the_database(seeded):
+    with TestClient(app_for(seeded)) as client:
+        assert client.get("/health").status_code == 200
+
+        class Down:
+            def connection(self, **kw):
+                raise ConnectionError("db down")
+
+        store = client.app.state.station.store
+        pool, store.pool = store.pool, Down()
+        assert client.get("/health").status_code == 503
+        store.pool = pool
+    assert rows(seeded, "SELECT count(*) FROM member_state") == [(5,)]  # 시작할 때 세계 상태를 채운다
+
+
+def test_crisis_reply_gets_the_notice_only_in_its_response(seeded):
+    with TestClient(app_for(seeded)) as client:
+        response = client.post("/replies", json={"fan_id": FAN, "to_member": "ver", "body": "죽고 싶어"})
+        assert response.status_code == 202
+        assert response.json()["accepted"] is False and "109" in response.json()["notice"]
+        assert client.app.state.station.intake.queues["ver"].empty()
+    assert rows(seeded, "SELECT risky FROM fan_replies") == [(True,)]
+
+
+def test_reply_becomes_a_broadcast_everyone_can_replay(seeded, monkeypatch):
+    monkeypatch.setattr(replies, "BATCH_WAIT_S", 0.01)
+    with TestClient(app_for(seeded)) as client:
+        client.post("/replies", json={"fan_id": FAN, "to_member": "ver", "body": "내일 시험이야"})
+        for _ in range(200):
+            if rows(seeded, "SELECT 1 FROM broadcast_runs WHERE status = 'sent'"):
+                break
+            time.sleep(0.02)
+        client.app.state.station.hub.close()   # 끝없는 스트림은 TestClient가 읽지 못한다
+        whole = client.get("/stream", headers={"Last-Event-ID": "0"})
+        first_id = ids(whole.text.split("\n\n"))[0]
+        later = client.get("/stream", headers={"Last-Event-ID": str(first_id)})
+        assert client.get("/stream", headers={"Last-Event-ID": "-1"}).status_code == 422
+        fresh = client.get("/stream")
+    [(newest,)] = rows(seeded, "SELECT max(broadcast_id) FROM broadcasts")
+    assert fresh.text == f": connected\nid: {newest}\n\n"
+    assert whole.headers["content-type"].startswith("text/event-stream")
+    assert "아 잠깐" in whole.text and "시험 힘내" in whole.text
+    assert "아 잠깐" not in later.text and "시험 힘내" in later.text
+    assert FAN not in whole.text and "내일 시험이야" not in whole.text
+
+
+def test_a_locked_table_does_not_hold_the_publish_lock(db_url, monkeypatch):
+    """실제 psycopg 조회도 상한에서 취소되고 연결은 다시 쓸 수 있다."""
+    import psycopg
+    from psycopg_pool import AsyncConnectionPool
+
+    monkeypatch.setattr(broadcast, "LOCKED_DB_TIMEOUT_S", 0.2)
+
+    async def go():
+        async with AsyncConnectionPool(db_url, min_size=1, max_size=1, open=False) as pool:
+            hub, store = Hub(), BroadcastStore(pool)
+            async with await psycopg.AsyncConnection.connect(db_url) as blocker:
+                await blocker.execute("LOCK TABLE broadcasts IN ACCESS EXCLUSIVE MODE")
+                stuck = [c async for c in server.sse(hub, store, 0)]
+                await blocker.rollback()
+            return stuck, hub.lock.locked(), await store.last_id()
+
+    assert asyncio.run(asyncio.wait_for(go(), 10)) == ([], False, 0)
+
+
+def test_a_connected_viewer_receives_live_messages_over_real_http(seeded, monkeypatch):
+    """TestClient는 응답을 다 읽은 뒤 돌려주므로, 실시간 전달은 uvicorn을 띄워 확인한다."""
+    import uvicorn
+
+    try:  # TestClient가 쓰는 것과 같은 HTTP 클라이언트(llm extra가 함께 설치한다)
+        import httpx2 as httpx
+    except ImportError:
+        import httpx
+
+    monkeypatch.setattr(replies, "BATCH_WAIT_S", 0.01)
+
+    async def go():
+        app = app_for(seeded)
+        running = uvicorn.Server(uvicorn.Config(app, port=0, log_level="warning", timeout_graceful_shutdown=1))
+        task = asyncio.create_task(running.serve())
+        while not running.started:
+            await asyncio.sleep(0.01)
+        port = running.servers[0].sockets[0].getsockname()[1]
+        got = []
+        async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}", timeout=5, trust_env=False) as client:
+            async with client.stream("GET", "/stream") as stream:
+                lines = stream.aiter_lines()
+                assert await anext(lines) == ": connected"
+                await client.post("/replies", json={"fan_id": FAN, "to_member": "ver", "body": "안녕"})
+                async for line in lines:
+                    if line.startswith("data: "):
+                        got.append(json.loads(line.removeprefix("data: "))["body"])
+                    if len(got) == 2:
+                        break
+        running.should_exit = True
+        await task
+        return got
+
+    assert asyncio.run(asyncio.wait_for(go(), 20)) == ["아 잠깐", "시험 힘내"]
+
+
+def load_measure_script():
+    module_spec = importlib.util.spec_from_file_location("measure", ROOT / "scripts" / "measure_broadcast.py")
+    script = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(script)
+    return script
+
+
+@pytest.mark.parametrize("runs,line", [
+    ([(0, "sent", 0, {"first_message": 1000.0}), (0, "timeout", 0, {}), (0, "error", 0, {}),
+      (1, "timeout", 0, {})],  # 둘째 답장은 세지 않는다
+     "first_message: p50 1000.0ms, p95 1000.0ms (1/3건, 미전송 2) - 미전송이 있어 목표와 바로 비교하지 않는다"),
+    ([(0, "blocked", 1, {})], "first_message: - (0/1건, 미전송 1) - 미전송이 있어 목표와 바로 비교하지 않는다"),
+    ([(0, "sent", 0, {"first_message": 1000.0})], "first_message: p50 1000.0ms, p95 1000.0ms (1/1건, 미전송 0)"),
+])
+def test_measure_report_counts_unsent_first_messages(runs, line):
+    assert line in load_measure_script().report(runs).splitlines()
+
+
+def test_measure_script_runs_with_a_fake_model(seeded, capsys):
+    script = load_measure_script()
+    asyncio.run(script.main(["--fake", "--rounds", "1"], {"MEASURE_DATABASE_URL": seeded}))
+    out = capsys.readouterr().out
+    for stage in ("first_message", "select", "search", "generate", "check", "send"):
+        assert stage in out
+    assert "p95" in out and "시청자 10명" in out

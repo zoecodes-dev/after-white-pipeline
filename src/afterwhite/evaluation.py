@@ -7,7 +7,7 @@ import logging
 import random
 from collections import Counter
 from dataclasses import dataclass
-from typing import AsyncIterator
+from functools import partial
 
 from . import retrieval
 from .broadcast import ReactionResult, react
@@ -15,7 +15,7 @@ from .canon import Canon
 from .embeddings import Embedder
 from .guard import Guard, ask_json
 from .ingest import ingest
-from .llm import Backend, OnUsage, Usage
+from .llm import Backend, Meter
 from .memory import Memory, Recall
 from .retrieval import FactSource
 from .world import init_world
@@ -168,41 +168,6 @@ def check_models(backend: str, model: str | None, judge_backend: str, judge_mode
 
 
 # 실행 -------------------------------------------------------------------------
-class Meter:
-    """백엔드를 감싸 사용량과 생성 원문을 모은다. take()를 부를 때까지의 호출이 한 묶음이다."""
-
-    def __init__(self, backend: Backend):
-        self.backend, self.name = backend, backend.name
-        self._reset()
-
-    def _reset(self) -> None:
-        self.calls, self.usages, self.chunks = 0, [], []
-
-    def take(self) -> tuple[int, int] | None:
-        """(입력, 출력) 토큰을 돌려주고 비운다. 사용량을 안 알린 호출이 있으면 None(알 수 없음)."""
-        calls, usages = self.calls, self.usages
-        self._reset()
-        if len(usages) != calls:
-            return None
-        return sum(u.input_tokens for u in usages), sum(u.output_tokens for u in usages)
-
-    @property
-    def text(self) -> str:
-        return "".join(self.chunks)
-
-    async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
-        self.calls += 1
-
-        def record(usage: Usage) -> None:
-            self.usages.append(usage)
-            if on_usage:
-                on_usage(usage)
-
-        async for chunk in self.backend.stream(system, prompt, on_usage=record):
-            self.chunks.append(chunk)
-            yield chunk
-
-
 @dataclass
 class CaseRun:
     rows: list[tuple]                # (case_id, metric, value, output)
@@ -268,11 +233,15 @@ async def run_case(case: dict, canon: Canon, spec: dict, guard: Guard, backend: 
     backend.take()
     result, error = None, None
     try:
-        result = await react(backend, canon, spec, member, seq, case["reply"], case["context"], source=source)
+        gate = partial(guard.check_message, member_id=member, published_seq=seq, fan_reply=case["reply"])
+        result = await react(backend, canon, spec, member, seq, case["reply"], case["context"], source=source,
+                             gate=gate)
     except Exception as e:  # 한 사례의 실패로 실행을 멈추지 않는다
         error = f"{type(e).__name__}: {e}"
-    if result and not result.sent and not result.blocked:
+    if result and result.error == "empty":
         error = "empty"
+    elif result and (result.error or result.timed_out):  # 끊긴 반응은 일부를 보냈어도 재지 않는다
+        error, result = result.error or "timeout", None
     if result:
         raw = " / ".join([m.text for m in result.sent] + [text for text, _ in result.blocked])
     else:
@@ -335,15 +304,20 @@ async def run_drift(member_id: str, cases: list[dict], canon: Canon, spec: dict,
         # 마지막 구간은 처음 구간과 같은 시나리오를 같은 순서로 써야 차이가 대화 길이에서만 온다
         case = cases[(turn - last_window if turn >= last_window else turn) % len(cases)]
         backend.take()
+        gate = partial(guard.check_message, member_id=member_id, published_seq=seq, fan_reply=case["reply"])
         try:
             result = await react(backend, canon, spec, member_id, seq, case["reply"], case["context"],
-                                 source=source, recall=recalled())
+                                 source=source, recall=recalled(), gate=gate)
         except Exception as e:
             log.warning("드리프트 %s %d턴 실패: %s", member_id, turn + 1, type(e).__name__)
             flags.append(None)
         else:
-            flags.append(bool(result.violations) if result.sent else None)
-            history += [m.text for m in result.sent if not await guard.hidden_hits(m.text, member_id, seq)]
+            if result.error:  # react는 백엔드 오류를 던지지 않고 결과에 담는다
+                log.warning("드리프트 %s %d턴 실패: %s", member_id, turn + 1, result.error.partition(":")[0])
+                flags.append(None)
+            else:
+                flags.append(bool(result.violations) if result.sent else None)
+                history += [m.text for m in result.sent if not await guard.hidden_hits(m.text, member_id, seq)]
         spent.append(backend.take())
 
     case_id = f"drift_{member_id}"

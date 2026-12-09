@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import os
 import random
+import urllib.request
 from typing import Protocol
 
 DIM = 1024
@@ -30,8 +33,20 @@ class FakeEmbedder:
         return [[rng.uniform(-1, 1) for _ in range(DIM)] for rng in map(random.Random, texts)]
 
 
+class _OllamaModel:
+    """올라마의 bge-m3(`ollama pull bge-m3`). 올라마가 이미 정규화해 돌려준다."""
+
+    def encode(self, texts, normalize_embeddings=True):
+        host = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+        req = urllib.request.Request(f"{host}/api/embed", json.dumps({"model": "bge-m3", "input": texts}).encode(),
+                                     {"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return json.load(resp)["embeddings"]
+
+
 class BgeM3Embedder:
-    """로컬 모델. `pip install -e ".[local]"`이 필요하고, 첫 호출 때 모델을 읽는다."""
+    """로컬 모델. 기본은 `pip install -e ".[local]"`의 sentence-transformers(첫 호출 때 읽음).
+    BGE_M3_BACKEND=ollama면 올라마의 bge-m3를 쓴다. 같은 모델이지만 실행 방식이 달라 값이 미세하게 다를 수 있다."""
 
     name = "bge-m3"
 
@@ -39,6 +54,8 @@ class BgeM3Embedder:
         self._model = model
 
     def _encode(self, texts: list[str]) -> list[list[float]]:
+        if self._model is None and os.environ.get("BGE_M3_BACKEND") == "ollama":
+            self._model = _OllamaModel()
         if self._model is None:
             from sentence_transformers import SentenceTransformer  # 선택 의존성
 

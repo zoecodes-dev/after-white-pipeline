@@ -1,0 +1,25 @@
+{
+  "stage": "code-generation",
+  "unit": "u4-broadcast",
+  "version": 1,
+  "writes": [
+    { "path": "src/afterwhite/replies.py" },
+    { "path": "src/afterwhite/server.py" },
+    { "path": "src/afterwhite/broadcast.py" },
+    { "path": "src/afterwhite/guard.py" },
+    { "path": "src/afterwhite/llm.py" },
+    { "path": "src/afterwhite/evaluation.py" },
+    { "path": "src/afterwhite/memory.py" },
+    { "path": "scripts/measure_broadcast.py" },
+    { "path": "scripts/run_eval.py" },
+    { "path": "schema.sql" },
+    { "path": "pyproject.toml" },
+    { "path": ".github/workflows/test.yml" },
+    { "path": "tests/test_replies.py" },
+    { "path": "tests/test_server.py" },
+    { "path": "tests/test_broadcast.py" },
+    { "path": "tests/test_guard.py" },
+    { "path": "tests/test_evaluation.py" },
+    { "path": "EXPERIMENTS.md" }
+  ]
+}

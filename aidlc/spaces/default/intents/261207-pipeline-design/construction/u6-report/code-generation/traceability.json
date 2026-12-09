@@ -1,0 +1,24 @@
+{
+  "stage": "code-generation",
+  "unit": "u6-report",
+  "upstream_ids": [
+    "FR5.4",
+    "FR7.1",
+    "FR7.2",
+    "FR7.3",
+    "NFR1",
+    "NFR3",
+    "NFR4",
+    "NFR7"
+  ],
+  "coverage": [
+    { "id": "FR5.4", "status": "OK", "target": "src/afterwhite/report.py" },
+    { "id": "FR7.1", "status": "OK", "target": "README.md" },
+    { "id": "FR7.2", "status": "OK", "target": "README.md" },
+    { "id": "FR7.3", "status": "OK", "target": "README.md" },
+    { "id": "NFR1", "status": "OK", "target": "tests/test_report.py" },
+    { "id": "NFR3", "status": "OK", "target": "src/afterwhite/report.py" },
+    { "id": "NFR4", "status": "OK", "target": "tests/test_report.py" },
+    { "id": "NFR7", "status": "OK", "target": "src/afterwhite/report.py" }
+  ]
+}

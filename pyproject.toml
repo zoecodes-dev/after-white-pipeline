@@ -9,6 +9,8 @@ dependencies = []
 db = ["psycopg[binary,pool]>=3.2", "pgvector>=0.3"]
 local = ["sentence-transformers>=3"]
 llm = ["anthropic>=0.40", "openai>=1.60", "google-genai>=1.0"]
+server = ["fastapi>=0.110", "uvicorn>=0.29"]
+production = ["langgraph>=0.2"]
 dev = ["pytest>=8"]
 
 [tool.pytest.ini_options]

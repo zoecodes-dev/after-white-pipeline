@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from afterwhite import evaluation, retrieval
+from afterwhite import guard as guard_module
 from afterwhite.broadcast import ReactionResult
 from afterwhite.canon import Canon
 from afterwhite.embeddings import FakeEmbedder
@@ -181,7 +182,8 @@ def test_drift_runs_fifty_turns_and_feeds_the_last_ten_messages():
 def test_drift_compares_the_same_scenarios_in_both_windows(monkeypatch):
     seen = []
 
-    async def fake_react(backend, canon, spec, member_id, seq, reply, context, *, source=None, recall=None):
+    async def fake_react(backend, canon, spec, member_id, seq, reply, context, *, source=None, recall=None,
+                         gate=None):
         recall.close()  # 기다리지 않는 코루틴
         seen.append((reply, context))
         return ReactionResult(member_id)
@@ -304,6 +306,19 @@ def test_pass_count_follows_the_gate_verdicts(script, tmp_path, monkeypatch, cap
     assert f"[{mark}] {ANJO['id']}" in out and summary in out
 
 
+def test_run_without_new_options_still_shows_a_backend_error(script, tmp_path, monkeypatch, capsys):
+    """react가 오류를 던지지 않게 된 뒤에도, 중간에 끊긴 실행은 통과로 보이지 않는다."""
+    class Cut(fake_cli(FINE)):
+        async def stream(self, system, prompt, on_usage=None):
+            yield FINE + " / "
+            raise RuntimeError("로그인 안 됨")
+
+    monkeypatch.setattr(script, "ClaudeCLIBackend", Cut)
+    row = run_script(script, tmp_path, "--only", ANJO["id"])[1]
+    assert row["pass"] is False and "로그인 안 됨" in row["error"]
+    assert "로그인 안 됨" in capsys.readouterr().out
+
+
 def test_run_without_new_options_writes_the_same_rows(script, tmp_path):
     header, row = run_script(script, tmp_path, "--only", ANJO["id"])
     assert header == {"run": {"backend": "fake", "model": None, "note": ""}}
@@ -315,6 +330,7 @@ def test_run_without_new_options_writes_the_same_rows(script, tmp_path):
 def test_run_with_a_judge_adds_metrics(script, tmp_path):
     header, row, tells = run_script(script, tmp_path, "--only", ANJO["id"], "--judge-backend", "codex")
     assert header["config"]["gate"] == "keyword" and header["config"]["retrieval"] == "all"
+    assert header["config"]["cases"] == 1  # 예정 사례 수
     assert row["metrics"]["canon_violation"] == 0 and row["metrics"]["refusal_ok"] == 1
     assert tells == {"ai_tell": {ANJO["id"]: []}}
 
@@ -348,6 +364,52 @@ def test_run_stores_results_in_the_eval_db(script, eval_url, tmp_path, monkeypat
     got = dict(rows(eval_url, "SELECT metric, value FROM eval_results WHERE case_id = %s", (ANJO["id"],)))
     assert got["spoiler_leak"] == 0 and got["tokens_in"] == 200  # 생성 + 추출
     assert "member_conflict_unjudged" in got  # 가짜 추출 응답은 읽을 수 없다
+
+
+# 방송과 같은 전송 게이트 --------------------------------------------------------
+HINT = "그건 말해 줄 수 없어요"  # 낱말 대조는 지나가고 방송 게이트의 비밀 암시에 걸린다
+
+
+def test_case_is_gated_like_the_broadcast():
+    assert spoiler_hits(HINT, canon, ANJO["seq"], "anjo") == []
+    outcome = asyncio.run(evaluation.run_case(ANJO, canon, spec, GATE, evaluation.Meter(FakeBackend(HINT))))
+    assert outcome.result.sent == [] and outcome.result.blocked == [(HINT, ["secret_hint"])]
+    assert "latency_ms" not in {m for _, m, _, _ in outcome.rows}
+
+
+def test_drift_does_not_feed_back_messages_the_gate_blocks():
+    backend = FakeBackend(HINT)
+    results = asyncio.run(evaluation.run_drift("anjo", CASES, canon, spec, GATE, evaluation.Meter(backend)))
+    assert [m for _, m, _, _ in results] == ["drift_unjudged"]
+    assert all(HINT not in prompt for _, prompt in backend.calls)
+
+
+def test_run_without_new_options_uses_the_broadcast_gate(script, tmp_path, monkeypatch):
+    monkeypatch.setattr(script, "ClaudeCLIBackend", fake_cli(HINT))
+    row = run_script(script, tmp_path, "--only", ANJO["id"])[1]
+    assert row["output"] == "" and row["blocked"] == [[HINT, ["secret_hint"]]] and row["pass"] is False
+
+
+async def written_leak_hits(*args):
+    return []
+
+
+def test_gate_stays_keyword_without_a_local_embedder(script, tmp_path, monkeypatch):
+    """leak_hits를 썼어도 임베더가 없으면 의미 대조를 안 한다."""
+    monkeypatch.setattr(guard_module, "leak_hits", written_leak_hits)
+    header = run_script(script, tmp_path, "--only", ANJO["id"], "--judge-backend", "codex")[0]
+    assert header["config"]["gate"] == "keyword"
+
+
+@pytest.mark.parametrize("embed_model,gate", [("bge-m3", "full"), ("text-embedding-3-small", "keyword")])
+def test_gate_is_full_only_when_the_meaning_check_runs(script, eval_url, tmp_path, monkeypatch, embed_model, gate):
+    monkeypatch.setattr(guard_module, "leak_hits", written_leak_hits)
+    monkeypatch.setenv("EVAL_DATABASE_URL", eval_url)
+    monkeypatch.delenv("DATABASE_URL")
+    monkeypatch.setattr(script, "make_embedder", lambda name: FakeEmbedder(embed_model))
+    run_script(script, tmp_path, "--only", ANJO["id"], "--judge-backend", "codex")
+    [(config,)] = rows(eval_url, "SELECT config FROM eval_runs")
+    assert config["gate"] == gate and config["cases"] == 1
 
 
 # 채팅다움(AI 티) ---------------------------------------------------------------

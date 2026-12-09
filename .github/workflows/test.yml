@@ -23,5 +23,6 @@ jobs:
         with:
           python-version: "3.12"
       # 실제 API 키와 로컬 모델(local extra)은 쓰지 않는다
-      - run: pip install -e ".[dev,db,llm]"
-      - run: pytest -q
+      - run: pip install -e ".[dev,db,llm,server,production]"
+      - run: python -m compileall -q src scripts   # import·구문 검사
+      - run: pytest -q -rs   # 건너뛴 테스트와 사유를 로그에 남긴다

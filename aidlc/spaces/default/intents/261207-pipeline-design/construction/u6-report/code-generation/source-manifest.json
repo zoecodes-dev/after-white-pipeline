@@ -1,0 +1,17 @@
+{
+  "stage": "code-generation",
+  "unit": "u6-report",
+  "version": 1,
+  "writes": [
+    { "path": "src/afterwhite/report.py" },
+    { "path": "scripts/report.py" },
+    { "path": "tests/test_report.py" },
+    { "path": "src/afterwhite/evaluation.py" },
+    { "path": "scripts/run_eval.py" },
+    { "path": "scripts/measure_broadcast.py" },
+    { "path": "tests/test_evaluation.py" },
+    { "path": "tests/test_server.py" },
+    { "path": "README.md" },
+    { "path": "EXPERIMENTS.md" }
+  ]
+}

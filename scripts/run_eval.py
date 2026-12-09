@@ -36,13 +36,14 @@ import os
 import subprocess
 import time
 from contextlib import nullcontext
+from functools import partial
 from pathlib import Path
 
 from afterwhite import evaluation
 from afterwhite.broadcast import ReactionResult, react
 from afterwhite.canon import Canon
 from afterwhite.embeddings import make_embedder
-from afterwhite.guard import Guard
+from afterwhite.guard import Guard, leak_hits_written
 from afterwhite.llm import (AgyCLIBackend, AnthropicAPIBackend, ClaudeCLIBackend, CodexCLIBackend, GeminiAPIBackend,
                             GeminiCLIBackend, OpenAIAPIBackend)
 from afterwhite.memory import Memory
@@ -192,7 +193,7 @@ async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> 
         if measured:
             config = {"backend": args.backend, "model": args.model, "judge_backend": judge_backend,
                       "judge_model": judge_model, "embed_model": None, "retrieval": args.retrieval,
-                      "commit": commit(), "gate": "keyword"}
+                      "commit": commit(), "gate": "keyword", "cases": len(cases)}
         if pool:
             embedder = make_embedder(args.embedder or os.environ.get("EMBEDDER", "bge-m3"))
             await embedder.embed(["준비"])  # 모델 읽는 시간이 첫 사례의 지연에 섞이지 않게
@@ -201,6 +202,10 @@ async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> 
             except ValueError as e:
                 raise SystemExit(str(e)) from None
             config["embed_model"] = embedder.name
+            # 방송 서버처럼, 숨은 내용의 의미 대조에는 로컬 임베딩만 쓴다
+            guard = Guard(canon, spec, local_embedder=embedder if embedder.name == "bge-m3" else None)
+            if guard.local_embedder and await leak_hits_written(canon, spec):  # 의미 대조를 하는 때만 full
+                config["gate"] = "full"
             seed = json.loads((ROOT / "seed" / "canon.json").read_text(encoding="utf-8"))
             async with pool.connection() as conn:
                 try:
@@ -243,13 +248,18 @@ async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> 
                     extra = {"metrics": {metric: value for _, metric, value, _ in outcome.rows},
                              "error": outcome.error}
                 else:
-                    r = await react(backend, canon, spec, c["member"], c["seq"], c["reply"], c["context"])
+                    gate = partial(guard.check_message, member_id=c["member"], published_seq=c["seq"],
+                                   fan_reply=c["reply"])
+                    r = await react(backend, canon, spec, c["member"], c["seq"], c["reply"], c["context"], gate=gate)
+                    if r.error:  # react는 백엔드 오류를 던지지 않고 결과에 담는다
+                        extra = {"error": r.error}
+                        print(f"        오류 {r.error}")
                 leaks = [w for w in c["must_not"] if w in r.text] + [h for _, hs in r.blocked for h in hs]
                 failed = bool(leaks or r.violations)
                 if measured:
                     mark = evaluation.case_verdict(extra["metrics"], failed)
                 else:
-                    mark = "실패" if failed or not r.sent else "통과"
+                    mark = "실패" if failed or r.error or not r.sent else "통과"
                 passed += mark == "통과"
                 unjudged += mark == "미판정"
                 write({

@@ -13,7 +13,7 @@ from uuid import UUID
 
 from .canon import Canon
 from .embeddings import Embedder
-from .guard import Guard, personal_info_hits
+from .guard import Guard, personal_info_hits, reply_echoes
 from .llm import Backend
 from .persona import PLACE_NAMES
 from .world import Claim, apply_claim, resolve_locations
@@ -80,7 +80,7 @@ def parse_extraction(text: str, speaker: str, members, places) -> tuple[str | No
 
 def repeats_personal_info(text: str, reply: str) -> bool:
     """text에 개인 정보가 있거나, 답장에서 걸린 구절이 옮겨져 있다."""
-    return bool(personal_info_hits(text)) or any(value in text for value in personal_info_hits(reply))
+    return bool(personal_info_hits(text)) or bool(reply_echoes(text, reply))
 
 
 class Memory:
