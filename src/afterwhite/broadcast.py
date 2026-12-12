@@ -385,9 +385,6 @@ class Station:
         memory = self.memory(meter) if self.memory else None
         first_message: float | None = None
 
-        async def gate(message: str) -> list[str]:
-            return await self.guard.check_message(message, member_id, seq, reply.body)
-
         async def send(message: str) -> None:
             nonlocal first_message
             await self.hub.publish(
@@ -410,7 +407,7 @@ class Station:
             result = await react(
                 meter, self.canon, self.spec, member_id, seq, reply.body, source=self.source,
                 recall=memory.recall(member_id, seq, reply.fan_id, reply.body) if memory else None,
-                gate=gate, on_message=send, regenerate=1, timeouts=self.timeouts, now=now,
+                gate=self.guard.gate(member_id, seq, reply.body), on_message=send, regenerate=1, timeouts=self.timeouts, now=now,
                 today=self.today() if self.today else (), examples=examples,
                 recent_texts=list(self.said[member_id]), fear_open=fear_open)
         except Exception as e:  # 조립 실패 등. 빈 방송이 아니라 기록으로 남긴다

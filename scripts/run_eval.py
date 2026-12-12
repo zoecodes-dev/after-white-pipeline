@@ -37,7 +37,6 @@ import os
 import subprocess
 import time
 from contextlib import nullcontext
-from functools import partial
 from pathlib import Path
 
 from afterwhite import evaluation
@@ -249,9 +248,8 @@ async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> 
                     extra = {"metrics": {metric: value for _, metric, value, _ in outcome.rows},
                              "error": outcome.error}
                 else:
-                    gate = partial(guard.check_message, member_id=c["member"], published_seq=c["seq"],
-                                   fan_reply=c["reply"])
-                    r = await react(backend, canon, spec, c["member"], c["seq"], c["reply"], c["context"], gate=gate)
+                    r = await react(backend, canon, spec, c["member"], c["seq"], c["reply"], c["context"],
+                                    gate=guard.gate(c["member"], c["seq"], c["reply"]))
                     if r.error:  # react는 백엔드 오류를 던지지 않고 결과에 담는다
                         extra = {"error": r.error}
                         print(f"        오류 {r.error}")

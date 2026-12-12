@@ -117,14 +117,14 @@ class Memory:
                     *((FAN_ASKED_SQL, (fan_id, member_id, model, CANDIDATES)) if asks_to_be_remembered(query)
                       else (FAN_SQL, (fan_id, member_id, model, q, CANDIDATES))))
                 fan = await self._speakable(await cursor.fetchall(), member_id, published_seq, RECALL_FAN)
-                await conn.execute("UPDATE fan_memories SET last_used_at = now() WHERE memory_id = ANY(%s)",
-                                   ([memory_id for memory_id, _ in fan],))
+                if fan:
+                    await conn.execute("UPDATE fan_memories SET last_used_at = now() WHERE memory_id = ANY(%s)",
+                                       ([memory_id for memory_id, _ in fan],))
         return Recall([content for _, content in member], [content for _, content in fan])
 
     async def _speakable(self, found, member_id: str, published_seq: int, limit: int) -> list[tuple[int, str]]:
         """저장할 때는 괜찮았어도 지금 숨김인 말이 든 기억은 뺀다."""
-        return [row for row in found
-                if not await self.guard.hidden_hits(row[1], member_id, published_seq)][:limit]
+        return await self.guard.clean(found, member_id, published_seq, key=lambda row: row[1], limit=limit)
 
     async def remember(self, member_id: str, published_seq: int, sent: list[str],
                        reply: tuple[UUID, str] | None) -> int | None:
@@ -132,7 +132,7 @@ class Memory:
 
         추출에 실패하면 멤버 기억만 남기고 None, 저장에 실패하면 예외를 던진다.
         """
-        sent = [m for m in sent if not await self.guard.hidden_hits(m, member_id, published_seq)]
+        sent = await self.guard.clean(sent, member_id, published_seq)
         if not sent:  # 보낸 것이 없으면 반응도 없었다
             return 0
         # 멤버 기억은 모든 위드에게 회상되므로, 이번 답장의 이름 등을 되풀이한 말은 남기지 않는다

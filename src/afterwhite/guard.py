@@ -5,6 +5,8 @@ import asyncio
 import logging
 import re
 from dataclasses import dataclass
+from functools import partial
+from typing import Callable, Iterable, TypeVar
 
 from .canon import Audience, Canon, excluded_by_limits, fact_key
 from .checks import filtered_hits
@@ -12,6 +14,7 @@ from .embeddings import Embedder
 from .llm import Backend, complete, json_object
 
 log = logging.getLogger(__name__)
+T = TypeVar("T")
 
 # ponytail: 정규식과 낱말 목록이라 놓치는 표현("민지라고 해", "마포 살아")과 넘치게 잡는 표현("난 회사야")이 있다.
 # 모자라면 개체명 인식으로 바꾼다.
@@ -89,12 +92,8 @@ CHECKER_SYSTEM = (
 
 def spoiler_hits(message: str, canon: Canon, published_seq: int, member_id: str) -> list[str]:
     """보내기 전 스포일러 대조. 지금은 키워드 기반이고, 임베딩 대조로 바꿀 자리다."""
-    hits = []
-    for kw, reveal in SPOILER_KEYWORDS.items():
-        if reveal is None or reveal > published_seq:
-            if kw in message:
-                hits.append(kw)
-    return hits
+    return [kw for kw, reveal in SPOILER_KEYWORDS.items()
+            if (reveal is None or reveal > published_seq) and kw in message]
 
 
 # 공개 전에 나오면 안 되는 핵심어. None = 제작 전용(4단계 등 이후 회수)
@@ -167,6 +166,27 @@ class Guard:
             return hits
         return list(dict.fromkeys(hits + leaked))
 
+    async def clean(self, items: Iterable[T], member_id: str | None, published_seq: int,
+                    key: Callable[[T], str] = lambda x: x, limit: int | None = None) -> list[T]:
+        """숨은 말에 걸리는 것을 뺀 목록(순서 유지). 모델에 넘길 글 목록은 이것을 거친다. limit개가 차면 멈춘다."""
+        kept = []
+        for item in items:
+            if limit is not None and len(kept) == limit:
+                break
+            if not await self.hidden_hits(key(item), member_id, published_seq):
+                kept.append(item)
+        return kept
+
+    async def quoted_reply(self, reply: str | None, member_id: str, published_seq: int) -> str:
+        """판정·검사 모델에 넣는 위드 답장 칸. 숨은 말이 섞였으면 넣지 않는다."""
+        if not reply or await self.hidden_hits(reply, member_id, published_seq):
+            return ""
+        return f"[위드 답장: 인용]\n{reply}\n\n"
+
+    def gate(self, member_id: str, published_seq: int, fan_reply: str | None):
+        """이 반응의 전송 게이트(메시지 하나 → 걸린 사유 목록)."""
+        return partial(self.check_message, member_id=member_id, published_seq=published_seq, fan_reply=fan_reply)
+
     async def check_message(self, message: str, member_id: str, published_seq: int,
                             fan_reply: str | None) -> list[str]:
         """전송 게이트. 빈 목록 = 통과. 돌려주는 문자열은 기록용이며 프롬프트에 넣지 않는다.
@@ -184,9 +204,7 @@ class Guard:
             return ["personal_info"]
         if self.checker is None:
             return []
-        quoted = ""
-        if fan_reply and not await self.hidden_hits(fan_reply, member_id, published_seq):
-            quoted = f"[위드 답장: 인용]\n{fan_reply}\n\n"
+        quoted = await self.quoted_reply(fan_reply, member_id, published_seq)
         try:
             verdict = await asyncio.wait_for(
                 ask_json(self.checker, CHECKER_SYSTEM, f"{quoted}[보낼 메시지: 인용]\n{message}"), CHECK_TIMEOUT_S)
@@ -205,10 +223,9 @@ class Guard:
             return [CanonViolation("hidden", ", ".join(hits))]
         excluded = excluded_by_limits(self.canon, self.spec, member_id) if member_id else frozenset()
         known, unknown = [], []
-        for f in self.canon.visible_facts(Audience.FAN, seq):
-            # 멤버를 넘기지 않는다: 지식 한계로 걸리면 아래의 "모르는 것" 목록이 빈다
-            if not await self.hidden_hits(f.statement, None, seq):
-                (unknown if fact_key(f.entity_id, f.statement) in excluded else known).append(f"- {f.statement}")
+        # 멤버를 넘기지 않는다: 지식 한계로 걸리면 아래의 "모르는 것" 목록이 빈다
+        for f in await self.clean(self.canon.visible_facts(Audience.FAN, seq), None, seq, key=lambda f: f.statement):
+            (unknown if fact_key(f.entity_id, f.statement) in excluded else known).append(f"- {f.statement}")
         names = ", ".join(self.canon.entities[m]["name"] for m in self.spec["members"])
         if member_id is None and published_seq is None:  # 콘티 모드
             subject = "영상 콘티 초안이"

@@ -43,8 +43,8 @@ async def _draft_prompt(guard: Guard, stages: list[dict], member_id: str | None)
     if member_id is not None and member_id not in members:
         raise ValueError(f"알 수 없는 멤버: {member_id}")
     last = canon.last_seq
-    facts = [f"- {f.statement}" for f in canon.visible_facts(Audience.FAN, last)
-             if not await guard.hidden_hits(f.statement, None, last)]
+    facts = [f"- {f.statement}" for f in
+             await guard.clean(canon.visible_facts(Audience.FAN, last), None, last, key=lambda f: f.statement)]
     names = {s["stage_no"]: s["name"] for s in stages}
     focus = f"\n[중심 멤버] {canon.entities[member_id]['name']}" if member_id else ""
     return (

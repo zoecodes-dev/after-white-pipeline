@@ -116,7 +116,7 @@ async def choose(selector: Backend, guard: Guard, member_id: str, published_seq:
                  batch: list[Reply], recent_fans: Iterable[UUID]) -> list[Reply]:
     """반응할 답장 최대 PICK_MAX개. 모델이 늦거나 형식이 틀리면 규칙 상위를 쓴다."""
     # 숨은 말이 섞인 답장은 어떤 모델에도 보내지 않으므로 반응 대상에서도 빠진다. 티 내지 않는다.
-    allowed = [r for r in batch if not await guard.hidden_hits(r.body, member_id, published_seq)]
+    allowed = await guard.clean(batch, member_id, published_seq, key=lambda r: r.body)
     candidates = rank_candidates(allowed, recent_fans)
     if not candidates:
         return []
