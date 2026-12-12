@@ -18,13 +18,16 @@ JONDAET_END = re.compile(r"(요|니다|세요|죠|까요|래요|대요|네요|�
 BANMAL_END = re.compile(r"(어|아|야|지|네|자|해|래|대|게|까|냐|니|다|와|워|돼|거지|겠다|고|나|봐|함|음|잠)[\s.?!…~✦ㅋㅎ]*$")
 HESITATIONS = ("아 잠깐", "그게", "그게 그러니까", "아", "아 아니", "음")
 # 두려움이 새는 모양의 표지. 방송 하나에서 max_leaks_per_broadcast를 넘으면 너무 잦다.
-# ponytail: 낱말 규칙이라 다른 표현으로 새면 못 센다. 히엠(또렷해짐)은 규칙으로 잡기 어려워 비워 둔다.
+# ponytail: 낱말 규칙이라 다른 표현으로 새면 못 센다. 히엠(진지하게 말함)은 규칙으로 잡기 어려워 비워 둔다.
 LEAK_MARKERS = {
     "ver": re.compile(r"^(아 잠깐|그게 그러니까)"),
     "hanbi": re.compile(r"(내일도|또)\s?(올|와)"),
     "hyun": re.compile(r"진짜\?\s*진짜"),
     "anjo": re.compile(r"^죄송"),
 }
+# 사람의 버릇은 가끔 나와야 버릇이다. 방송 하나에서 HABIT_MAX번을 넘으면 너무 잦다.
+HABIT_MARKERS = {"hiems": re.compile(r"…\??$")}
+HABIT_MAX = 2
 LORE_WORDS = ("천국", "호수", "인간 세계", "색이 없")
 LORE_MAX_SHARE = 0.1
 MARKDOWN = re.compile(r"(\*\*|^#|^- |\n- )")
@@ -105,10 +108,6 @@ def check(member_id: str, text: str, spec: dict, context: dict | None = None) ->
     elif member_id == "hiems":
         if "jondaet" in regs:
             v("register", "히엠이 존댓말을 씀")
-        if not ctx.get("fear_touched"):
-            trailing = sum(1 for m in msgs if m.endswith("…") or m.endswith("…?"))
-            if msgs and trailing / len(msgs) < 0.5:
-                v("no_trail", "말줄임이 적음 (또렷한 말투)")
 
     elif member_id == "anjo":
         if "banmal" in regs:
@@ -129,6 +128,10 @@ def broadcast_issues(member_id: str, texts: list[str], spec: dict) -> list[Viola
     leaks = sum(1 for m in msgs if marker and marker.search(m))
     if leaks > spec["members"][member_id]["max_leaks_per_broadcast"]:
         out.append(Violation(member_id, "leak_overuse", f"두려움 표현 {leaks}번"))
+    habit = HABIT_MARKERS.get(member_id)
+    habits = sum(1 for m in msgs if habit and habit.search(m))
+    if habits > HABIT_MAX:
+        out.append(Violation(member_id, "habit_overuse", f"버릇 {habits}번"))
     lore = sum(1 for m in msgs if any(w in m for w in LORE_WORDS))
     if msgs and lore / len(msgs) > LORE_MAX_SHARE:
         out.append(Violation(member_id, "lore_heavy", f"세계관 낱말 {lore}/{len(msgs)}"))

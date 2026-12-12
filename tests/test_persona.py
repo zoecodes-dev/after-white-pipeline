@@ -187,7 +187,8 @@ def test_same_weather_for_same_place(spec):
 def test_card_leads_with_everyday_layer(canon, spec, member_id):
     card = system_card(canon, spec, member_id, 3)
     assert card.index("[평소]") < card.index("[두려움]")
-    assert "[숨기는 법]" in card and "말로 드러내지 않는다" in card
+    assert "[숨기는 법]" in card and "평소엔 드러내지 않는다" in card
+    assert "진지하게 그냥 말해도 된다" in card  # 실제 사람처럼, 가끔은 두려움을 말로 꺼낸다
 
 
 def test_card_carries_roles(canon, spec):
@@ -241,3 +242,25 @@ def test_autumn_member_is_otum_and_summer_is_hyun():
     assert (canon["hanbi"]["name"], canon["hanbi"]["attrs"]["season"], canon["hanbi"]["attrs"]["color"]) == ("오툼", "가을", "#F2C98C")
     assert (canon["hyun"]["name"], canon["hyun"]["attrs"]["season"], canon["hyun"]["attrs"]["color"]) == ("현", "여름", "#8FC7CC")
     assert "한비" not in (ROOT / "seed" / "personas.json").read_text(encoding="utf-8")
+
+
+# 버릇은 가끔: 히엠의 말줄임은 메시지마다 요구하지 않고, 한 방송에 두 번을 넘으면 과다 ------
+def test_hiems_plain_message_needs_no_trailing_dots(spec):
+    assert check("hiems", "응 / 오늘 연습 끝났어", spec) == []
+
+
+def test_hiems_trailing_dots_more_than_twice_in_a_broadcast_is_overuse(spec):
+    twice = ["응… / 밥 먹었어", "졸려…", "내일 봐"]
+    assert broadcast_issues("hiems", twice, spec) == []
+    assert [v.code for v in broadcast_issues("hiems", twice + ["잘 자…"], spec)] == ["habit_overuse"]
+
+
+def test_hiems_typing_says_the_dots_are_occasional(spec):
+    typing = " ".join(spec["members"]["hiems"]["surface"]["typing"])
+    assert "가끔" in typing
+    assert not any(a.endswith("…") for a in spec["members"]["hiems"]["member_address"].values())
+
+
+def test_hiems_fear_leaks_as_a_serious_talk(spec):
+    m = spec["members"]["hiems"]
+    assert "진지" in m["leaks"][0]["shape"] and "진지" in m["emotion"]["fear_touched"]
