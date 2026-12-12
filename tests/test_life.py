@@ -126,3 +126,13 @@ def test_noon_is_hyun_summer_and_evening_is_autumn_otum():
     noon, dusk = current_band(at(12)), current_band(at(17))
     assert (noon.key, noon.owner, noon.label, noon.color) == ("summer", "hyun", "현의 시간", "#8FC7CC")
     assert (dusk.key, dusk.owner, dusk.label, dusk.color) == ("autumn", "hanbi", "오툼의 시간", "#F2C98C")
+
+
+def test_episode_focus_member_is_open_for_three_days_after_release():
+    from afterwhite.life import open_members
+    eps = [{"seq": 5, "focus_member": "hiems"}, {"seq": 7, "focus_member": None}]
+    released = at(9).date() - timedelta(days=2)
+    assert open_members(eps, 5, released, at(9)) == {"hiems"}
+    assert open_members(eps, 5, released, at(9) + timedelta(days=1)) == set()  # 사흘 지남
+    assert open_members(eps, 7, released, at(9)) == set()  # 주인공 없는 편
+    assert open_members(eps, 5, None, at(9)) == set()      # 공개 날짜를 모르면 없음

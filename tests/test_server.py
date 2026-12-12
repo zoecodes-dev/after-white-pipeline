@@ -43,7 +43,7 @@ def test_server_rejects_cli_and_unknown_backends(backend):
 @pytest.mark.parametrize("change", [
     {"MODEL": ""}, {"SELECTOR_MODEL": ""}, {"DATABASE_URL": ""}, {"PUBLISHED_SEQ": ""}, {"PUBLISHED_SEQ": "99"},
     {"PUBLISHED_SEQ": "-1"}, {"OPENAI_API_KEY": ""}, {"BACKEND": "anthropic"}, {"RETRIEVAL": "vector"},
-    {"EMBEDDER": "fake"},
+    {"EMBEDDER": "fake"}, {"PUBLISHED_AT": "어제"},
 ])
 def test_server_does_not_start_with_missing_or_bad_settings(change):
     with pytest.raises(ValueError):
@@ -56,6 +56,8 @@ def test_settings_defaults_and_no_secret_in_them():
         4, "all", "bge-m3", None)
     assert "시험용" not in repr(settings)
     assert server.load_settings(ENV | {"CHECKER_MODEL": "c"}).checker_model == "c"
+    assert settings.published_at is None
+    assert str(server.load_settings(ENV | {"PUBLISHED_AT": "2026-12-12"}).published_at) == "2026-12-12"
 
 
 async def _unwritten(*args):

@@ -644,3 +644,34 @@ def test_broken_bank_is_recorded_as_error_not_left_unfinished():
     station = _station(_Takes("아 잠깐 / 하나"), store, bank=broken, clock=lambda: NIGHT)
     run(station.handle_batch("ver", [_reply(1)]))
     assert store.runs[1]["status"] == "error" and "KeyError" in store.runs[1]["error"]
+
+
+class _Roll:
+    def __init__(self, value):
+        self.value = value
+
+    def random(self):
+        return self.value
+
+
+OPEN = "[마음이 열린 때]"
+
+
+@pytest.mark.parametrize("body,roll,opened", [
+    ("나 기억해?", 0.0, True),     # 두려움 화제 + 확률 통과
+    ("나 기억해?", 0.99, False),   # 화제여도 매번은 아니다
+    ("나 기억해?", 0.02, False),   # 100번에 한 번꼴
+    ("밥 먹었어?", 0.0, False),    # 계기가 없으면 열리지 않는다
+])
+def test_station_opens_fear_only_on_a_trigger_and_by_chance(body, roll, opened):
+    backend = _Takes("응 / 그래")
+    station = _station(backend, _Store(), clock=lambda: NIGHT, rng=_Roll(roll))
+    run(station.handle_batch("hiems", [_reply(1, "hiems", body)]))
+    assert (OPEN in backend.calls[0][1]) is opened
+
+
+def test_station_opens_the_focus_member_after_their_episode():
+    backend = _Takes("응 / 그래")  # 4편은 현의 편
+    station = _station(backend, _Store(), clock=lambda: NIGHT, rng=_Roll(0.0), published_at=NIGHT.date())
+    run(station.handle_batch("hyun", [_reply(1, "hyun", "밥 먹었어?")]))
+    assert OPEN in backend.calls[0][1]

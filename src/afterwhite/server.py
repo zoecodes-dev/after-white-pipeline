@@ -3,7 +3,7 @@
 실행 (먼저 schema.sql 적용과 같은 EMBEDDER로 `python -m afterwhite.ingest`):
   DATABASE_URL=... PUBLISHED_SEQ=4 BACKEND=openai MODEL=... SELECTOR_MODEL=... OPENAI_API_KEY=... \\
   uvicorn --factory afterwhite.server:create_app --timeout-graceful-shutdown 3
-선택: CHECKER_MODEL(전송 전 검사 모델), EMBEDDER=bge-m3|openai, RETRIEVAL=all|hybrid
+선택: PUBLISHED_AT=YYYY-MM-DD(지금 편이 나온 날), CHECKER_MODEL(전송 전 검사 모델), EMBEDDER=bge-m3|openai, RETRIEVAL=all|hybrid
 
 guard.leak_hits를 쓰기 전에는 시작을 거절한다. 혼자 시험할 때만 ALLOW_KEYWORD_GATE=1(낱말 대조만 함).
 
@@ -17,7 +17,7 @@ import logging
 import os
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, AsyncIterator, Literal, Mapping
 from uuid import UUID
@@ -67,6 +67,7 @@ class Settings:
     embedder: str
     retrieval: str
     allow_keyword_gate: bool = False
+    published_at: date | None = None  # 지금 편이 나온 날(KST). 있으면 그 편 주인공의 마음이 며칠 열린다
 
 
 def load_settings(env: Mapping[str, str]) -> Settings:
@@ -88,8 +89,13 @@ def load_settings(env: Mapping[str, str]) -> Settings:
     seq = int(env["PUBLISHED_SEQ"])
     if not 0 <= seq <= last:
         raise ValueError(f"PUBLISHED_SEQ는 0~{last}")
+    try:
+        published_at = date.fromisoformat(env["PUBLISHED_AT"]) if env.get("PUBLISHED_AT") else None
+    except ValueError:
+        raise ValueError("PUBLISHED_AT은 YYYY-MM-DD") from None
     return Settings(env["DATABASE_URL"], seq, backend, env["MODEL"], env["SELECTOR_MODEL"],
-                    env.get("CHECKER_MODEL") or None, embedder, retrieval, env.get("ALLOW_KEYWORD_GATE") == "1")
+                    env.get("CHECKER_MODEL") or None, embedder, retrieval, env.get("ALLOW_KEYWORD_GATE") == "1",
+                    published_at)
 
 
 async def check_gate(settings: Settings) -> None:
@@ -124,7 +130,7 @@ async def build_station(pool, settings: Settings, backend: Backend, selector: Ba
         BroadcastStore(pool),
         source=make_source(settings.retrieval, canon, spec, pool=pool, embedder=embedder),
         memory=lambda meter: Memory(pool, embedder, meter, canon, spec, guard),
-        bank=bank, today=make_today(load_life(SEED / "life")[1], spec, settings.published_seq, lambda: datetime.now(KST)))
+        bank=bank, published_at=settings.published_at, today=make_today(load_life(SEED / "life")[1], spec, settings.published_seq, lambda: datetime.now(KST)))
 
 
 def _band_at(sent_at: str) -> dict:

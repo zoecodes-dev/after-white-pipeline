@@ -108,3 +108,19 @@ def make_today(events: list[dict], spec: dict, published_seq: int, clock, *,
         return state["events"]
 
     return today
+
+
+OPEN_DAYS = 3  # 가정. 편이 나온 날부터 이만큼 그 편 주인공의 마음이 열려 있다
+
+
+def open_members(episodes: list[dict], published_seq: int, published_at: date | None, now: datetime,
+                 days: int = OPEN_DAYS) -> set[str]:
+    """지금 두려움에 마음이 열린 멤버: 막 나온 편의 주인공.
+
+    ponytail: 주인공이 없는 편(01·07·08)은 아무도 열지 않는다. 큰 편에 한두 명을 고르려면 여기서 뽑는다.
+    """
+    if published_at is None:
+        return set()
+    if not 0 <= (now.astimezone(KST).date() - published_at).days < days:
+        return set()
+    return {e["focus_member"] for e in episodes if e["seq"] == published_seq and e.get("focus_member")}

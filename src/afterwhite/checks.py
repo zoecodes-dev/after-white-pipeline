@@ -17,7 +17,7 @@ from dataclasses import dataclass
 JONDAET_END = re.compile(r"(요|니다|세요|죠|까요|래요|대요|네요|에요|예요)[\s.?!…~✦ㅋㅎ]*$")
 BANMAL_END = re.compile(r"(어|아|야|지|네|자|해|래|대|게|까|냐|니|다|와|워|돼|거지|겠다|고|나|봐|함|음|잠)[\s.?!…~✦ㅋㅎ]*$")
 HESITATIONS = ("아 잠깐", "그게", "그게 그러니까", "아", "아 아니", "음")
-# 두려움이 새는 모양의 표지. 방송 하나에서 max_leaks_per_broadcast를 넘으면 너무 잦다.
+# 두려움이 새는 모양의 표지. 마음이 열린 때가 아닌데 새거나, 열려 있어도 두 번 넘게 새면 너무 잦다.
 # ponytail: 낱말 규칙이라 다른 표현으로 새면 못 센다. 히엠(진지하게 말함)은 규칙으로 잡기 어려워 비워 둔다.
 LEAK_MARKERS = {
     "ver": re.compile(r"^(아 잠깐|그게 그러니까)"),
@@ -120,13 +120,15 @@ def check(member_id: str, text: str, spec: dict, context: dict | None = None) ->
     return out
 
 
-def broadcast_issues(member_id: str, texts: list[str], spec: dict) -> list[Violation]:
+def broadcast_issues(member_id: str, texts: list[str], spec: dict, leak_ok: bool = False) -> list[Violation]:
     """한 방송(여러 반응)의 메시지 전체를 본다: 두려움이 너무 자주 새는지, 세계관 낱말이 많은지."""
     msgs = [m for t in texts for m in split_messages(t)]
     out = []
     marker = LEAK_MARKERS.get(member_id)
     leaks = sum(1 for m in msgs if marker and marker.search(m))
-    if leaks > spec["members"][member_id]["max_leaks_per_broadcast"]:
+    if leaks and not leak_ok:
+        out.append(Violation(member_id, "leak_unprompted", f"계기 없이 두려움 표현 {leaks}번"))
+    elif leaks > 1:
         out.append(Violation(member_id, "leak_overuse", f"두려움 표현 {leaks}번"))
     habit = HABIT_MARKERS.get(member_id)
     habits = sum(1 for m in msgs if habit and habit.search(m))

@@ -35,7 +35,7 @@ def test_spec_v2_layers(spec):
         assert "quirks" not in m and "good" not in m["examples"]
         assert set(m["surface"]["toward_members"]) == set(MEMBERS) - {mid}
         assert m["surface"]["typing"] and m["cover"] and m["leaks"]
-        assert m["max_leaks_per_broadcast"] <= 1
+        assert m["fear_topics"] and "max_leaks_per_broadcast" not in m
     assert spec["members"]["hiems"]["role"] == "리더(다정형)"
     assert spec["members"]["hyun"]["role"] == "연습반장·군기반장"
 
@@ -187,7 +187,7 @@ def test_same_weather_for_same_place(spec):
 def test_card_leads_with_everyday_layer(canon, spec, member_id):
     card = system_card(canon, spec, member_id, 3)
     assert card.index("[평소]") < card.index("[두려움]")
-    assert "[숨기는 법]" in card and "평소엔 드러내지 않는다" in card
+    assert "[숨기는 법]" in card and "거의 꺼내지 않는다" in card
     assert "진지하게 그냥 말해도 된다" in card  # 실제 사람처럼, 가끔은 두려움을 말로 꺼낸다
 
 
@@ -226,8 +226,9 @@ def test_typing_habits_still_checked(spec):
 def test_leak_twice_in_one_broadcast_is_overuse(spec):
     once = ["오늘 덥다 / 내일도 올 거지", "물 마셔"]
     twice = once + ["벌써 가? / 또 와"]
-    assert broadcast_issues("hanbi", once, spec) == []
-    assert [v.code for v in broadcast_issues("hanbi", twice, spec)] == ["leak_overuse"]
+    assert [v.code for v in broadcast_issues("hanbi", once, spec)] == ["leak_unprompted"]  # 계기 없이 샘
+    assert broadcast_issues("hanbi", once, spec, leak_ok=True) == []
+    assert [v.code for v in broadcast_issues("hanbi", twice, spec, leak_ok=True)] == ["leak_overuse"]
 
 
 def test_lore_more_than_one_in_ten_is_heavy(spec):
@@ -264,3 +265,9 @@ def test_hiems_typing_says_the_dots_are_occasional(spec):
 def test_hiems_fear_leaks_as_a_serious_talk(spec):
     m = spec["members"]["hiems"]
     assert "진지" in m["leaks"][0]["shape"] and "진지" in m["emotion"]["fear_touched"]
+
+
+def test_fear_topic_is_touched_by_related_words(spec):
+    from afterwhite.persona import touches_fear
+    assert touches_fear("히엠 나 기억해?", spec["members"]["hiems"])
+    assert not touches_fear("밥 먹었어?", spec["members"]["hiems"])

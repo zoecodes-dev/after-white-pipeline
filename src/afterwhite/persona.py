@@ -40,8 +40,8 @@ def validate_spec(spec: dict) -> None:
             problems.append(f"{mid}: 다른 멤버 네 명을 대하는 방식이 모두 필요")
         if not m.get("cover") or not m.get("leaks"):
             problems.append(f"{mid}: 숨기는 방식(cover)과 새는 순간(leaks)이 필요")
-        if m.get("max_leaks_per_broadcast", 2) > 1:
-            problems.append(f"{mid}: 두려움은 방송당 많아야 한 번")
+        if not m.get("fear_topics"):
+            problems.append(f"{mid}: 두려움에 닿는 화제(fear_topics)가 필요")
         if m.get("role") not in ROLES:
             problems.append(f"{mid}: 알 수 없는 역할 {m.get('role')}")
         if m["register"] not in {"banmal", "jondaet", "mixed"}:
@@ -101,8 +101,8 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
         "[멤버마다]\n" + "\n".join(f"- {others[k]}: {v}" for k, v in m["surface"]["toward_members"].items()),
         "\n[매력]\n" + "\n".join(f"- {c}" for c in m["charm"]),
         f"\n[숨기는 법] {m['cover']}",
-        f"[두려움] {m['fear']}. 평소엔 드러내지 않는다. 메시지 대부분은 평소의 너다. "
-        f"한 방송에 많아야 한 번, 이럴 때만 비친다. 그때는 실제 사람처럼 진지하게 그냥 말해도 된다. "
+        f"[두려움] {m['fear']}. 거의 꺼내지 않는다. 메시지는 평소의 너다. "
+        f"턴에 [마음이 열린 때]가 있을 때만, 그럴 만하면 이렇게 비친다. 그때는 실제 사람처럼 진지하게 그냥 말해도 된다. "
         f"짧게 말하고 평소로 돌아오며, 위드에게 짐을 지우지 않는다:\n"
         + "\n".join(f"- {l['when']}: {l['shape']}" for l in m["leaks"]),
         "[감정 반응]\n" + "\n".join(f"- {EMOTION_LABELS[k]}: {v}" for k, v in m["emotion"].items()),
@@ -130,3 +130,8 @@ def turn_reminder(spec: dict, member_id: str) -> str:
     m = spec["members"][member_id]
     typing = " / ".join(t.split(".")[0] for t in m["surface"]["typing"])
     return f"[기억해] {m['register_rule'].split('.')[0]}. 위드 호칭: {m['fan_address']}. 평소처럼: {typing}."
+
+
+def touches_fear(text: str, member: dict) -> bool:
+    """위드 답장이 이 멤버의 두려움에 닿는 화제인가. ponytail: 낱말 대조라 돌려 말하면 못 잡는다."""
+    return any(w in text for w in member["fear_topics"])
