@@ -17,6 +17,7 @@ import logging
 import os
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, AsyncIterator, Literal, Mapping
 from uuid import UUID
@@ -31,6 +32,8 @@ from .canon import Canon
 from .embeddings import Embedder, make_embedder
 from .evaluation import check_retrieval
 from .guard import Guard, leak_hits_written
+from .examples import load_bank, validate_bank
+from .life import KST, current_band, load_life, make_today
 from .llm import AnthropicAPIBackend, Backend, GeminiAPIBackend, OpenAIAPIBackend
 from .memory import Memory
 from .persona import load_spec
@@ -109,6 +112,8 @@ async def build_station(pool, settings: Settings, backend: Backend, selector: Ba
                         checker: Backend | None, embedder: Embedder) -> Station:
     canon = Canon.load(SEED / "canon.json")
     spec = load_spec(SEED / "personas.json")
+    bank = load_bank(SEED / "examples")
+    validate_bank(bank)
     await embedder.embed(["준비"])  # 모델 읽는 시간이 첫 반응에 섞이지 않게
     await check_retrieval(settings.retrieval, pool, embedder)
     async with pool.connection() as conn:
@@ -118,12 +123,25 @@ async def build_station(pool, settings: Settings, backend: Backend, selector: Ba
         ReplyIntake(pool, spec["members"]), backend, selector, canon, spec, settings.published_seq, guard,
         BroadcastStore(pool),
         source=make_source(settings.retrieval, canon, spec, pool=pool, embedder=embedder),
-        memory=lambda meter: Memory(pool, embedder, meter, canon, spec, guard))
+        memory=lambda meter: Memory(pool, embedder, meter, canon, spec, guard),
+        bank=bank, today=make_today(load_life(SEED / "life")[1], spec, settings.published_seq, lambda: datetime.now(KST)))
+
+
+def _band_at(sent_at: str) -> dict:
+    """보낸 시각의 멤버의 시간. 화면 배경색과 '지금은 ~의 시간' 표시에 쓴다."""
+    try:
+        at = datetime.fromisoformat(sent_at)
+        if at.tzinfo is None:
+            raise ValueError
+    except ValueError:  # 시간대 없는 값은 추측하지 않고 지금 시각으로
+        at = datetime.now(KST)
+    b = current_band(at)
+    return {"key": b.key, "owner": b.owner, "color": b.color, "label": b.label}
 
 
 def _frame(event: Event) -> str:
-    data = json.dumps({"member_id": event.member_id, "body": event.body, "sent_at": event.sent_at},
-                      ensure_ascii=False)
+    data = json.dumps({"member_id": event.member_id, "body": event.body, "sent_at": event.sent_at,
+                       "band": _band_at(event.sent_at)}, ensure_ascii=False)
     return f"id: {event.broadcast_id}\nevent: message\ndata: {data}\n\n"
 
 

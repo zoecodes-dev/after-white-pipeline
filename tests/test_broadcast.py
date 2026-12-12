@@ -577,3 +577,70 @@ def test_gemini_api_uses_system_instruction():
     assert "히엠" in client.kwargs["config"]["system_instruction"]
     assert [m.text for m in r.sent] == ["…지난주에 감기 걸렸다던 위드…", "다 나았어…?"]
     assert r.violations == []
+
+
+# 멤버의 시간·오늘 일·예시 -------------------------------------------------------
+from datetime import datetime  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+from afterwhite.examples import Example  # noqa: E402
+from afterwhite.world import MemberEvent  # noqa: E402
+
+NIGHT = datetime(2026, 12, 12, 22, 0, tzinfo=ZoneInfo("Asia/Seoul"))
+
+
+def _prompt(member, seq, **kw):
+    fake = FakeBackend("응 / 그래")
+    r = run(react(fake, canon, spec, member, seq, "뭐 해?", **kw))
+    return fake.calls[0][1], r
+
+
+def test_heaven_member_gets_member_time_not_night():
+    prompt, _ = _prompt("hanbi", 3, now=NIGHT)
+    assert "[지금] 히엠의 시간" in prompt
+    assert "밤" not in prompt and "겨울결" not in prompt
+
+
+def test_human_world_member_gets_real_night_after_08():
+    prompt, _ = _prompt("hanbi", 8, now=NIGHT)
+    assert "[지금] 밤" in prompt and "히엠의 시간" not in prompt
+
+
+def test_today_events_show_only_own_view():
+    today = [MemberEvent("e1", "간식 챙김", ["hanbi", "anjo"], {"hanbi": "안주 거 먼저 빼 둠", "anjo": "몰랐음"}),
+             MemberEvent("e2", "늦잠", ["ver", "hyun"], {"ver": "억울함"})]
+    prompt, _ = _prompt("hanbi", 3, now=NIGHT, today=today)
+    assert "안주 거 먼저 빼 둠" in prompt
+    assert "몰랐음" not in prompt and "늦잠" not in prompt
+
+
+def test_examples_are_shown_as_tone_not_script():
+    ex = Example("hanbi-9001", "hanbi", "새로 쓴 예시 문장", {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "surface"})
+    prompt, _ = _prompt("hanbi", 3, now=NIGHT, examples=[ex])
+    assert "새로 쓴 예시 문장" in prompt and "그대로 쓰지" in prompt
+
+
+def test_repeating_recent_words_is_recorded():
+    fake = FakeBackend("숙소 가는 길에 하늘이 너무 예뻤다")
+    r = run(react(fake, canon, spec, "hanbi", 3, "뭐 해?", recent_texts=["숙소 가는 길에 하늘이 진짜 너무 예뻤다"]))
+    assert any(v.code == "repeat" for v in r.violations)
+
+
+def test_station_rotates_examples(tmp_path):
+    (tmp_path / "ver.json").write_text(json.dumps([
+        {"id": f"ver-{i:04d}", "text": f"새로 쓴 베르 예시 {i}", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "surface"}}
+        for i in range(1, 3)], ensure_ascii=False), encoding="utf-8")
+    from afterwhite.examples import load_bank
+    backend = _Takes("아 잠깐 / 하나", "아 잠깐 / 둘")
+    station = _station(backend, _Store(), bank=load_bank(tmp_path), examples_k=1, clock=lambda: NIGHT)
+    run(station.handle_batch("ver", [_reply(1), _reply(2)]))
+    shown = [[i for i in (1, 2) if f"새로 쓴 베르 예시 {i}" in prompt] for _, prompt in backend.calls]
+    assert shown[0] != shown[1] and all(len(s) == 1 for s in shown)
+
+
+def test_broken_bank_is_recorded_as_error_not_left_unfinished():
+    broken = {"ver": [Example("ver-0001", "ver", "새로 쓴 예시", {"time": "rest"})]}  # layer 없음
+    store = _Store()
+    station = _station(_Takes("아 잠깐 / 하나"), store, bank=broken, clock=lambda: NIGHT)
+    run(station.handle_batch("ver", [_reply(1)]))
+    assert store.runs[1]["status"] == "error" and "KeyError" in store.runs[1]["error"]

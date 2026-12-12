@@ -1,0 +1,27 @@
+[
+ {
+  "id": "hanbi-0001",
+  "text": "거기 비 와? 여긴 좀 와 / 내일도 올 거지",
+  "tags": {
+   "time": "midday",
+   "event": "outside_world",
+   "fan_reply": "none",
+   "layer": "leak"
+  },
+  "reveal_after_seq": 0
+ },
+ {
+  "id": "hanbi-0002",
+  "text": "미안해하지 마 / 왔잖아 / 그거면 돼",
+  "tags": {
+   "time": "midday",
+   "event": "idle",
+   "fan_reply": "apology",
+   "layer": "cover"
+  },
+  "reveal_after_seq": 0,
+  "context": {
+   "fan_apologized": true
+  }
+ }
+]

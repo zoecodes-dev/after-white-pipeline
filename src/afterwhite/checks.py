@@ -17,6 +17,16 @@ from dataclasses import dataclass
 JONDAET_END = re.compile(r"(요|니다|세요|죠|까요|래요|대요|네요|에요|예요)[\s.?!…~✦ㅋㅎ]*$")
 BANMAL_END = re.compile(r"(어|아|야|지|네|자|해|래|대|게|까|냐|니|다|와|워|돼|거지|겠다|고|나|봐|함|음|잠)[\s.?!…~✦ㅋㅎ]*$")
 HESITATIONS = ("아 잠깐", "그게", "그게 그러니까", "아", "아 아니", "음")
+# 두려움이 새는 모양의 표지. 방송 하나에서 max_leaks_per_broadcast를 넘으면 너무 잦다.
+# ponytail: 낱말 규칙이라 다른 표현으로 새면 못 센다. 히엠(또렷해짐)은 규칙으로 잡기 어려워 비워 둔다.
+LEAK_MARKERS = {
+    "ver": re.compile(r"^(아 잠깐|그게 그러니까)"),
+    "hanbi": re.compile(r"(내일도|또)\s?(올|와)"),
+    "hyun": re.compile(r"진짜\?\s*진짜"),
+    "anjo": re.compile(r"^죄송"),
+}
+LORE_WORDS = ("천국", "호수", "인간 세계", "색이 없")
+LORE_MAX_SHARE = 0.1
 MARKDOWN = re.compile(r"(\*\*|^#|^- |\n- )")
 
 
@@ -68,11 +78,9 @@ def check(member_id: str, text: str, spec: dict, context: dict | None = None) ->
         v("neo", "'너'를 쓰지 않는 멤버가 '너'를 씀")
 
     # 멤버별 ------------------------------------------------------------
+    # 머뭇거림(베르)·칭찬 되묻기(현)·다음 방문 확인(한비)은 두려움이 새는 순간이라
+    # 메시지마다 요구하지 않는다. 너무 잦은지는 broadcast_issues가 방송 단위로 본다.
     if member_id == "ver":
-        if not msgs or not any(msgs[0].startswith(h) for h in HESITATIONS):
-            v("no_hesitation", "머뭇거림 없이 시작")
-        if len(msgs) < 2:
-            v("no_split", "끊어 보내지 않음")
         first = next((r for r in regs if r != "neutral"), None)
         if first == "banmal":
             v("register", "처음부터 반말")
@@ -86,10 +94,7 @@ def check(member_id: str, text: str, spec: dict, context: dict | None = None) ->
             v("literal_metaphor", "비유를 직접 말함")
 
     elif member_id == "hyun":
-        if ctx.get("praised"):
-            if "진짜" not in text:
-                v("no_reask", "칭찬을 되묻지 않음")
-        else:
+        if not ctx.get("praised"):
             if "banmal" in regs:
                 v("register", "칭찬 없이 반말")
             for m in msgs:
@@ -113,4 +118,18 @@ def check(member_id: str, text: str, spec: dict, context: dict | None = None) ->
         if not ctx.get("fear_touched") and not text.rstrip().endswith(member["signature"]):
             v("no_star", "✦ 없음")
 
+    return out
+
+
+def broadcast_issues(member_id: str, texts: list[str], spec: dict) -> list[Violation]:
+    """한 방송(여러 반응)의 메시지 전체를 본다: 두려움이 너무 자주 새는지, 세계관 낱말이 많은지."""
+    msgs = [m for t in texts for m in split_messages(t)]
+    out = []
+    marker = LEAK_MARKERS.get(member_id)
+    leaks = sum(1 for m in msgs if marker and marker.search(m))
+    if leaks > spec["members"][member_id]["max_leaks_per_broadcast"]:
+        out.append(Violation(member_id, "leak_overuse", f"두려움 표현 {leaks}번"))
+    lore = sum(1 for m in msgs if any(w in m for w in LORE_WORDS))
+    if msgs and lore / len(msgs) > LORE_MAX_SHARE:
+        out.append(Violation(member_id, "lore_heavy", f"세계관 낱말 {lore}/{len(msgs)}"))
     return out

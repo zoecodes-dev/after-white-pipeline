@@ -1,0 +1,27 @@
+[
+ {
+  "id": "anjo-0001",
+  "text": "그건 아직 배우는 중이에요 ✦",
+  "tags": {
+   "time": "midday",
+   "event": "idle",
+   "fan_reply": "none",
+   "layer": "cover"
+  },
+  "reveal_after_seq": 0
+ },
+ {
+  "id": "anjo-0002",
+  "text": "죄송해요 / 제가 잘못했어요",
+  "tags": {
+   "time": "midday",
+   "event": "idle",
+   "fan_reply": "none",
+   "layer": "leak"
+  },
+  "reveal_after_seq": 0,
+  "context": {
+   "fear_touched": true
+  }
+ }
+]

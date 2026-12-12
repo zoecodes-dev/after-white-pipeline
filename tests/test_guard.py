@@ -157,9 +157,10 @@ def test_gate_leaves_ordinary_talk(message):
 
 
 def test_gate_leaves_the_good_examples_of_every_member():
-    for member, m in spec["members"].items():
-        for example in m["examples"]["good"]:
-            assert gate(example["text"], member=member) == [], example["text"]
+    from afterwhite.examples import load_bank
+    for member, examples in load_bank(ROOT / "seed" / "examples").items():
+        for example in examples:
+            assert gate(example.text, member=None if member == "joint" else member) == [], example.text
 
 
 @pytest.mark.parametrize("reply,message", [

@@ -7,6 +7,9 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from datetime import datetime
+
+from .life import time_label
 
 
 @dataclass
@@ -43,7 +46,7 @@ class WorldState:
     events: list[MemberEvent] = field(default_factory=list)
 
     @classmethod
-    def initial(cls, spec: dict, published_seq: int, time_of_day: str = "밤",
+    def initial(cls, spec: dict, published_seq: int, time_of_day: str = "",
                 weather: dict[str, str] | None = None) -> "WorldState":
         locations = resolve_locations(spec, published_seq)
         return cls(
@@ -52,6 +55,10 @@ class WorldState:
             weather=weather or {"place.heaven": "맑음(천국에는 날씨가 없다)", "place.human_world": "비"},
             members={m: MemberState(location=loc) for m, loc in locations.items()},
         )
+
+    def time_of(self, member_id: str, now: datetime) -> str:
+        """천국에는 밤이 없다: 천국 멤버는 멤버의 시간, 인간 세계 멤버는 실제 시간대."""
+        return time_label(self.members[member_id].location, now)
 
     # 모순 검사 -----------------------------------------------------------
     def check_broadcast(self, member_id: str) -> list[str]:

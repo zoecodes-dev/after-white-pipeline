@@ -28,11 +28,31 @@ def test_spec_valid(spec):
     assert not any(spec["members"][m]["uses_neo"] for m in ["ver", "hyun", "hiems", "anjo"])
 
 
-# 명세의 좋은 예·나쁜 예가 곧 검사기의 정답지 ---------------------------------
+def test_spec_v2_layers(spec):
+    assert spec["meta"]["spec_version"] == 2
+    for mid, m in spec["members"].items():
+        assert "quirks" not in m and "good" not in m["examples"]
+        assert set(m["surface"]["toward_members"]) == set(MEMBERS) - {mid}
+        assert m["surface"]["typing"] and m["cover"] and m["leaks"]
+        assert m["max_leaks_per_broadcast"] <= 1
+    assert spec["members"]["hiems"]["role"] == "리더(다정형)"
+    assert spec["members"]["hyun"]["role"] == "연습반장·군기반장"
+
+
+def test_quirk_count_limit_is_gone(spec):
+    import copy
+    from afterwhite.persona import validate_spec
+    s = copy.deepcopy(spec)
+    s["members"]["hanbi"]["surface"]["typing"] += ["셋째 습관", "넷째 습관"]
+    validate_spec(s)
+
+
+# 예시 은행의 좋은 예·명세의 나쁜 예가 곧 검사기의 정답지 -----------------------
 @pytest.mark.parametrize("member_id", MEMBERS)
 def test_good_examples_pass(spec, member_id):
-    for ex in spec["members"][member_id]["examples"]["good"]:
-        assert check(member_id, ex["text"], spec, ex["context"]) == [], ex["text"]
+    from afterwhite.examples import load_bank
+    for ex in load_bank(ROOT / "seed" / "examples")[member_id]:
+        assert check(member_id, ex.text, spec, ex.context) == [], ex.text
 
 
 @pytest.mark.parametrize("member_id", MEMBERS)
@@ -159,3 +179,57 @@ def test_same_weather_for_same_place(spec):
     w = WorldState.initial(spec, published_seq=8)
     assert w.weather_at("hanbi") == w.weather_at("hiems")
     assert w.weather_at("anjo") != w.weather_at("hanbi")
+
+
+# v2 카드: 평소가 먼저, 두려움은 말하지 않는다 ------------------------------------
+@pytest.mark.parametrize("member_id", MEMBERS)
+def test_card_leads_with_everyday_layer(canon, spec, member_id):
+    card = system_card(canon, spec, member_id, 3)
+    assert card.index("[평소]") < card.index("[두려움]")
+    assert "[숨기는 법]" in card and "말로 드러내지 않는다" in card
+
+
+def test_card_carries_roles(canon, spec):
+    assert "리더(다정형)" in system_card(canon, spec, "hiems", 3)
+    assert "연습반장·군기반장" in system_card(canon, spec, "hyun", 3)
+
+
+@pytest.mark.parametrize("member_id", MEMBERS)
+def test_card_never_holds_band_secret_or_design_names(canon, spec, member_id):
+    for seq in range(0, 9):
+        text = system_card(canon, spec, member_id, seq) + turn_reminder(spec, member_id)
+        for word in ("안주의 색", "다섯 번째", "봄빛", "겨울결", "production_note"):
+            assert word not in text
+
+
+# 검사기 v2: 타자 습관은 메시지마다, 두려움 표현은 방송 단위로 ------------------------
+from afterwhite.checks import broadcast_issues  # noqa: E402
+
+
+def test_ver_everyday_message_needs_no_hesitation(spec):
+    assert check("ver", "오늘 연습 끝났어요 / 배고파", spec) == []
+    assert check("ver", "오늘 연습 끝났어요", spec) == []
+
+
+def test_hyun_praise_needs_no_reask(spec):
+    assert check("hyun", "고마워요.", spec, {"praised": True}) == []
+
+
+def test_typing_habits_still_checked(spec):
+    assert any(v.code == "register" for v in check("ver", "오늘 연습 끝났어", spec))
+    assert any(v.code == "register" for v in check("hanbi", "밥 먹었어요", spec))
+    assert any(v.code == "punctuation" for v in check("hyun", "오늘 연습했어요", spec))
+
+
+def test_leak_twice_in_one_broadcast_is_overuse(spec):
+    once = ["오늘 덥다 / 내일도 올 거지", "물 마셔"]
+    twice = once + ["벌써 가? / 또 와"]
+    assert broadcast_issues("hanbi", once, spec) == []
+    assert [v.code for v in broadcast_issues("hanbi", twice, spec)] == ["leak_overuse"]
+
+
+def test_lore_more_than_one_in_ten_is_heavy(spec):
+    plain = ["연습 끝", "밥 먹자", "졸려", "물 마셔", "숙소 가자", "간식 있어", "덥다", "춥다", "자자"]
+    assert broadcast_issues("hanbi", plain + ["천국 공기 좋다"], spec) == []
+    heavy = broadcast_issues("hanbi", plain[:8] + ["천국 공기 좋다", "호수 보러 가자"], spec)
+    assert [v.code for v in heavy] == ["lore_heavy"]

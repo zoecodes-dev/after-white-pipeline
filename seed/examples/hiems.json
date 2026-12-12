@@ -1,0 +1,13 @@
+[
+ {
+  "id": "hiems-0001",
+  "text": "지난주에 감기 걸렸다던 위드… 다 나았어…?",
+  "tags": {
+   "time": "rest",
+   "event": "idle",
+   "fan_reply": "none",
+   "layer": "surface"
+  },
+  "reveal_after_seq": 0
+ }
+]

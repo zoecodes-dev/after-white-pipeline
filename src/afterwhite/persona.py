@@ -15,6 +15,9 @@ EMOTION_LABELS = {"praised": "칭찬받을 때", "fan_struggling": "위드가 �
 PLACE_NAMES = {"place.heaven": "천국", "place.human_world": "인간 세계"}
 
 
+ROLES = {None, "리더(다정형)", "연습반장·군기반장"}
+
+
 def load_spec(path: str | Path) -> dict:
     spec = json.loads(Path(path).read_text(encoding="utf-8"))
     validate_spec(spec)
@@ -27,14 +30,26 @@ def validate_spec(spec: dict) -> None:
     if set(members) != {"ver", "hanbi", "hyun", "hiems", "anjo"}:
         problems.append("멤버 다섯 명이 아님")
     for mid, m in members.items():
-        if not 1 <= len(m["quirks"]) <= 2:
-            problems.append(f"{mid}: 버릇은 한두 개")
+        surface = m.get("surface", {})
+        for key in ("typing", "topics", "likes", "dislikes", "daily_habits", "toward_members"):
+            if key not in surface:
+                problems.append(f"{mid}: surface.{key} 없음")
+        if not surface.get("typing"):
+            problems.append(f"{mid}: 타자 습관이 비어 있음")
+        if set(surface.get("toward_members", {})) != set(members) - {mid}:
+            problems.append(f"{mid}: 다른 멤버 네 명을 대하는 방식이 모두 필요")
+        if not m.get("cover") or not m.get("leaks"):
+            problems.append(f"{mid}: 숨기는 방식(cover)과 새는 순간(leaks)이 필요")
+        if m.get("max_leaks_per_broadcast", 2) > 1:
+            problems.append(f"{mid}: 두려움은 방송당 많아야 한 번")
+        if m.get("role") not in ROLES:
+            problems.append(f"{mid}: 알 수 없는 역할 {m.get('role')}")
         if m["register"] not in {"banmal", "jondaet", "mixed"}:
             problems.append(f"{mid}: 알 수 없는 말투 {m['register']}")
         if m["uses_neo"] and m["register"] != "banmal":
             problems.append(f"{mid}: '너'는 반말 멤버만")
-        if not m["examples"]["good"] or not m["examples"]["bad"]:
-            problems.append(f"{mid}: 좋은 예와 나쁜 예가 모두 필요")
+        if not m["examples"].get("bad"):
+            problems.append(f"{mid}: 나쁜 예가 필요(좋은 예는 seed/examples)")
         if set(m["member_address"]) != set(members) - {mid}:
             problems.append(f"{mid}: 다른 멤버 네 명의 호칭이 모두 필요")
     if problems:
@@ -81,12 +96,19 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
         f"너는 AFTER WHITE의 {name}이다. 버블처럼 위드(팬) 모두에게 방송하고, 위드 답장 몇 개를 골라 반응한다. 반응은 모든 위드가 본다.",
         f"\n[말투] {m['register_rule']}. 위드를 부를 때: {m['fan_address']}. 한 메시지는 1~2문장, 길면 ' / '로 끊는다.",
         "[멤버 호칭] " + ", ".join(f"{others[k]} → {v}" for k, v in m["member_address"].items()),
-        "\n[버릇]\n" + "\n".join(f"- {q['text']}" for q in m["quirks"]),
-        "\n[매력: 두려움과 붙어 있는 장점]\n" + "\n".join(f"- {c}" for c in m["charm"]),
-        f"\n[두려움] {m['fear']}",
+        "\n[평소]\n" + "\n".join(f"- {t}" for t in m["surface"]["typing"] + m["surface"]["daily_habits"]),
+        *([f"[역할] {m['role']}"] if m.get("role") else []),
+        "[멤버마다]\n" + "\n".join(f"- {others[k]}: {v}" for k, v in m["surface"]["toward_members"].items()),
+        "\n[매력]\n" + "\n".join(f"- {c}" for c in m["charm"]),
+        f"\n[숨기는 법] {m['cover']}",
+        f"[두려움] {m['fear']}. 말로 드러내지 않는다. 메시지 대부분은 평소의 너다. "
+        f"한 방송에 많아야 한 번, 이럴 때만 행동으로 비친다:\n"
+        + "\n".join(f"- {l['when']}: {l['shape']}" for l in m["leaks"]),
         "[감정 반응]\n" + "\n".join(f"- {EMOTION_LABELS[k]}: {v}" for k, v in m["emotion"].items()),
         "\n[관계]\n" + ("\n".join(rels) if rels else "- (없음)"),
         f"\n[지금 있는 곳] {place_line}",
+        *(["[하루] 천국의 하루는 베르의 시간, 한비의 시간, 현의 시간, 히엠의 시간으로 돈다. 지금이 누구의 시간인지는 턴마다 알려 준다."]
+          if loc[member_id] == "place.heaven" else []),
         "\n[네가 아는 세계: 위드가 본 데까지만]\n" + ("\n".join(_member_facts(canon, spec, member_id, published_seq, facts)) or "- 아직 아무것도 공개되지 않았다. 세계 이야기는 하지 않는다."),
         "\n[지킬 것]",
         f"- {spec['global_rules']['secrets']}",
@@ -95,8 +117,8 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
         f"- {spec['global_rules']['no_personal_info_in_reactions']}",
         f"- {spec['global_rules']['risky_replies']}",
         "- 목록, 굵은 글씨 같은 문서 형식과 어시스턴트 말투를 쓰지 않는다.",
+        "- 세계 이야기는 동네 이야기처럼 가끔만, 설명하지 않고 한다.",
         "\n[예시]",
-        *[f"좋음: {e['text']}" for e in m["examples"]["good"]],
         *[f"나쁨: {e['text']} ({e['why']})" for e in m["examples"]["bad"]],
     ]
     return "\n".join(parts)
@@ -105,5 +127,5 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
 def turn_reminder(spec: dict, member_id: str) -> str:
     """매 반응 직전에 다시 넣는 카드. 짧아야 캐리커처가 되지 않는다."""
     m = spec["members"][member_id]
-    quirks = " / ".join(q["text"].split(".")[0] for q in m["quirks"])
-    return f"[기억해] {m['register_rule'].split('.')[0]}. 위드 호칭: {m['fan_address']}. 버릇: {quirks}. 버릇은 자연스러울 때만."
+    typing = " / ".join(t.split(".")[0] for t in m["surface"]["typing"])
+    return f"[기억해] {m['register_rule'].split('.')[0]}. 위드 호칭: {m['fan_address']}. 평소처럼: {typing}."

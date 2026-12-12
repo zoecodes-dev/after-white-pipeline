@@ -1,0 +1,27 @@
+[
+ {
+  "id": "hyun-0001",
+  "text": "오늘 무대 어땟어요. / *어땠어요.",
+  "tags": {
+   "time": "afternoon",
+   "event": "stage",
+   "fan_reply": "none",
+   "layer": "surface"
+  },
+  "reveal_after_seq": 0
+ },
+ {
+  "id": "hyun-0002",
+  "text": "진짜? 진짜로?",
+  "tags": {
+   "time": "midday",
+   "event": "idle",
+   "fan_reply": "praise",
+   "layer": "leak"
+  },
+  "reveal_after_seq": 0,
+  "context": {
+   "praised": true
+  }
+ }
+]

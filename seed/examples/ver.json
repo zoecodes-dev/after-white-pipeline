@@ -1,0 +1,13 @@
+[
+ {
+  "id": "ver-0001",
+  "text": "아 잠깐 / 그게 / 오늘 생각났어요 / 아 아니 / 생각났어",
+  "tags": {
+   "time": "morning",
+   "event": "idle",
+   "fan_reply": "none",
+   "layer": "leak"
+  },
+  "reveal_after_seq": 0
+ }
+]

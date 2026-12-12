@@ -168,7 +168,7 @@ def test_stream_replays_then_follows_live_without_duplicates():
     assert ids(chunks) == [2, 3, 4]
     assert ": keepalive\n\n" in chunks and not hub.viewers
     data = json.loads(chunks[1].split("data: ")[1])
-    assert chunks[1].startswith("id: 2\nevent: message\n") and set(data) == {"member_id", "body", "sent_at"}
+    assert chunks[1].startswith("id: 2\nevent: message\n") and set(data) == {"member_id", "body", "sent_at", "band"}
 
 
 def test_stream_without_last_event_id_sends_only_new_messages():
@@ -364,3 +364,9 @@ def test_measure_script_runs_with_a_fake_model(seeded, capsys):
     for stage in ("first_message", "select", "search", "generate", "check", "send"):
         assert stage in out
     assert "p95" in out and "시청자 10명" in out
+
+
+def test_frame_carries_member_time_of_sent_at():
+    frame = server._frame(Event(7, "hanbi", "응", "2026-12-12T22:00:00+09:00"))
+    band = json.loads(frame.split("data: ")[1])["band"]
+    assert band == {"key": "winter", "owner": "hiems", "color": "#CBD6E6", "label": "히엠의 시간"}
