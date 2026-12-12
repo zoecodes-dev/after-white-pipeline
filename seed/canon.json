@@ -15,8 +15,8 @@
   "episodes": [
     {"episode_code": "01", "seq": 1, "stage_no": 1, "title": "천국에는 바람이 불지 않는다", "focus_member": null, "missing_thing": "바람"},
     {"episode_code": "02", "seq": 2, "stage_no": 1, "title": "첫 음이 나오지 않아", "focus_member": "ver", "missing_thing": "밤"},
-    {"episode_code": "03", "seq": 3, "stage_no": 1, "title": "비 한 방울 없는 날", "focus_member": "hanbi", "missing_thing": "비"},
-    {"episode_code": "04", "seq": 4, "stage_no": 1, "title": "모두가 빛나는 곳에서", "focus_member": "hyun", "missing_thing": "그림자"},
+    {"episode_code": "03", "seq": 3, "stage_no": 1, "title": "모두가 빛나는 곳에서", "focus_member": "hyun", "missing_thing": "그림자"},
+    {"episode_code": "04", "seq": 4, "stage_no": 1, "title": "비 한 방울 없는 날", "focus_member": "hanbi", "missing_thing": "비"},
     {"episode_code": "05", "seq": 5, "stage_no": 1, "title": "아무것도 남지 않는 눈", "focus_member": "hiems", "missing_thing": "흔적"},
     {"episode_code": "06", "seq": 6, "stage_no": 1, "title": "떨어질 수 없는 절벽", "focus_member": "anjo", "missing_thing": "떨어짐"},
     {"episode_code": "07", "seq": 7, "stage_no": 1, "title": "천국에 없던 것들", "focus_member": null, "missing_thing": null},
@@ -57,7 +57,7 @@
     {"entity_id": "rule.colorless_heaven", "layer": "production", "statement": "색은 피부에 번지지 않는다. 옷·머리카락·물에만 번진다.", "reveal_after_seq": null},
     {"entity_id": "rule.colorless_heaven", "layer": "production", "statement": "날개·깃털·후광 같은 천사 이미지는 쓰지 않는다.", "reveal_after_seq": null},
 
-    {"entity_id": "rule.missing_things", "layer": "canon", "statement": "천국에는 바람, 밤, 비, 그림자, 흔적, 떨어짐이 없다.", "reveal_after_seq": 7, "plant_episode": "01"},
+    {"entity_id": "rule.missing_things", "layer": "canon", "statement": "천국에는 바람, 밤, 그림자, 비, 흔적, 떨어짐이 없다.", "reveal_after_seq": 7, "plant_episode": "01"},
     {"entity_id": "motif.lake_inverse", "layer": "canon", "statement": "호수에 비친 반영은 비 오는 인간 세계다. 호수의 반대편이 진짜 천국이다.", "reveal_after_seq": 7, "plant_episode": "01"},
     {"entity_id": "rule.no_look_back", "layer": "canon", "statement": "인간이 된 천사는 뒤돌아보면 안 된다.", "reveal_after_seq": null, "payoff_stage": 2},
 
@@ -65,11 +65,11 @@
     {"entity_id": "symbol.mirror_shard", "layer": "canon", "statement": "거울 조각은 호수의 빈 틈과 모양이 꼭 맞는 호수의 조각이다.", "reveal_after_seq": 7, "plant_episode": "01"},
     {"entity_id": "symbol.bud", "layer": "production", "statement": "베르가 손을 뻗었던 봉오리만 살짝 벌어져 있다. 3단계에서 활짝 핀 장면으로 회수한다.", "reveal_after_seq": null, "plant_episode": "02", "payoff_stage": 3},
 
-    {"entity_id": "symbol.wet_sleeve", "layer": "canon", "statement": "비가 오지 않는 천국에서 오툼의 소매 끝에서만 물방울이 떨어진다.", "reveal_after_seq": 3, "plant_episode": "01"},
-    {"entity_id": "symbol.paper_boat", "layer": "canon", "statement": "오툼은 젖은 종이배를 물 없는 분수에 내려놓는다.", "reveal_after_seq": 3, "plant_episode": "03"},
+    {"entity_id": "symbol.wet_sleeve", "layer": "canon", "statement": "비가 오지 않는 천국에서 오툼의 소매 끝에서만 물방울이 떨어진다.", "reveal_after_seq": 4, "plant_episode": "01"},
+    {"entity_id": "symbol.paper_boat", "layer": "canon", "statement": "오툼은 젖은 종이배를 물 없는 분수에 내려놓는다.", "reveal_after_seq": 4, "plant_episode": "04"},
     {"entity_id": "symbol.paper_boat", "layer": "production", "statement": "버려진 게 아니라 스스로 떠나왔음을 깨닫고, 종이배가 비 오는 인간 세계에서 처음 물에 뜬다.", "reveal_after_seq": null, "payoff_stage": 2},
 
-    {"entity_id": "symbol.lantern", "layer": "canon", "statement": "현은 대낮에도 랜턴을 놓지 못한다. 유리 안에 반딧불이 같은 빛 몇 점이 떠다니고, 그 빛이 천국에 없던 그림자를 만든다.", "reveal_after_seq": 4, "plant_episode": "04"},
+    {"entity_id": "symbol.lantern", "layer": "canon", "statement": "현은 대낮에도 랜턴을 놓지 못한다. 유리 안에 반딧불이 같은 빛 몇 점이 떠다니고, 그 빛이 천국에 없던 그림자를 만든다.", "reveal_after_seq": 3, "plant_episode": "03"},
     {"entity_id": "symbol.lantern", "layer": "production", "statement": "빛나지 못한 게 아니라 빛을 혼자 쥐고 있어서 둘레의 어둠만 보였다는 걸 깨닫고 랜턴을 연다. 빛 몇 점이 날아가 멤버들 곁에 하나씩 앉는다.", "reveal_after_seq": null, "payoff_stage": 2},
 
     {"entity_id": "symbol.mitten", "layer": "canon", "statement": "히엠은 한쪽 손에만 털장갑을 낀다. 장갑 위의 눈만 녹는다.", "reveal_after_seq": 5, "plant_episode": "05"},

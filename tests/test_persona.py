@@ -245,6 +245,16 @@ def test_autumn_member_is_otum_and_summer_is_hyun():
     assert "한비" not in (ROOT / "seed" / "personas.json").read_text(encoding="utf-8")
 
 
+def test_episodes_follow_the_seasons_summer_hyun_before_autumn_otum():
+    data = json.loads((ROOT / "seed" / "canon.json").read_text(encoding="utf-8"))
+    focus = {e["episode_code"]: e["focus_member"] for e in data["episodes"]}
+    assert (focus["02"], focus["03"], focus["04"], focus["05"]) == ("ver", "hyun", "hanbi", "hiems")
+    reveal = {(f["entity_id"], f["layer"]): (f["reveal_after_seq"], f.get("plant_episode")) for f in data["facts"]}
+    assert reveal[("symbol.lantern", "canon")] == (3, "03")
+    assert reveal[("symbol.paper_boat", "canon")] == (4, "04")
+    assert reveal[("symbol.wet_sleeve", "canon")][0] == 4
+
+
 # 버릇은 가끔: 히엠의 말줄임은 메시지마다 요구하지 않고, 한 방송에 두 번을 넘으면 과다 ------
 def test_hiems_plain_message_needs_no_trailing_dots(spec):
     assert check("hiems", "응 / 오늘 연습 끝났어", spec) == []

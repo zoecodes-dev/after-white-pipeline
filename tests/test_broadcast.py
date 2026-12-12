@@ -671,7 +671,7 @@ def test_station_opens_fear_only_on_a_trigger_and_by_chance(body, roll, opened):
 
 
 def test_station_opens_the_focus_member_after_their_episode():
-    backend = _Takes("응 / 그래")  # 4편은 현의 편
+    backend = _Takes("응 / 그래")  # 4편은 오툼의 편
     station = _station(backend, _Store(), clock=lambda: NIGHT, rng=_Roll(0.0), published_at=NIGHT.date())
-    run(station.handle_batch("hyun", [_reply(1, "hyun", "밥 먹었어?")]))
+    run(station.handle_batch("hanbi", [_reply(1, "hanbi", "밥 먹었어?")]))
     assert OPEN in backend.calls[0][1]
