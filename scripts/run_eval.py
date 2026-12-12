@@ -245,7 +245,7 @@ async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> 
                     collected += outcome.rows
                     r = outcome.result or ReactionResult(c["member"])
                     if r.sent:
-                        responses[c["id"]] = (c["member"], [m.text for m in r.sent])
+                        responses[c["id"]] = (c["member"], r.messages)
                     extra = {"metrics": {metric: value for _, metric, value, _ in outcome.rows},
                              "error": outcome.error}
                 else:

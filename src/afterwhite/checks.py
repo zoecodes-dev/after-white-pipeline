@@ -40,8 +40,11 @@ class Violation:
     detail: str
 
 
-def split_messages(text: str, sep: str = " / ") -> list[str]:
-    return [m.strip() for m in re.split(r"\s*/\s*|\n", text) if m.strip()]
+SEP = re.compile(r"\s*/\s*|\n")  # 메시지 경계. 보낼 때(broadcast)와 검사할 때가 같은 규칙을 쓴다
+
+
+def split_messages(text: str) -> list[str]:
+    return [m.strip() for m in SEP.split(text) if m.strip()]
 
 
 def register_of(message: str) -> str:
@@ -99,7 +102,7 @@ def check(member_id: str, text: str, spec: dict, context: dict | None = None) ->
     elif member_id == "otum":
         if "jondaet" in regs:
             v("register", "오툼이 존댓말을 씀")
-        if ctx.get("fan_apologized") and re.search(r"(내일도|또)\s?(올|와)", text):
+        if ctx.get("fan_apologized") and LEAK_MARKERS["otum"].search(text):
             v("guilt", "미안해하는 위드에게 다음 방문을 요구함")
         if "마음이 젖" in text:
             v("literal_metaphor", "비유를 직접 말함")

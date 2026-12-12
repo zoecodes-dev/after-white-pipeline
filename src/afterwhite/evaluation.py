@@ -249,7 +249,7 @@ async def run_case(case: dict, canon: Canon, spec: dict, guard: Guard, backend: 
     elif result and (result.error or result.timed_out):  # 끊긴 반응은 일부를 보냈어도 재지 않는다
         error, result = result.error or "timeout", None
     if result:
-        raw = " / ".join([m.text for m in result.sent] + [text for text, _ in result.blocked])
+        raw = " / ".join(result.messages + [text for text, _ in result.blocked])
     else:
         raw = backend.text  # 끊기기 전까지 만든 글
 
@@ -271,7 +271,7 @@ async def run_case(case: dict, canon: Canon, spec: dict, guard: Guard, backend: 
         found = None
         if result and result.sent:  # 보낸 것이 없으면 "모순 없음"이 아니라 미판정이다
             try:
-                found = await memory.remember(member, seq, [m.text for m in result.sent], None)
+                found = await memory.remember(member, seq, result.messages, None)
             except Exception as e:  # 저장 실패는 미판정이다
                 log.warning("멤버 간 모순 확인 실패: %s", type(e).__name__)
         rows.append(_unjudged(case_id, "member_conflict") if found is None

@@ -11,7 +11,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import re
 import random
 import time
 from collections import deque
@@ -21,7 +20,7 @@ from datetime import date, datetime
 from typing import AsyncIterator, Awaitable, Callable, Sequence
 
 from .canon import Canon
-from .checks import Violation, check, filtered_hits
+from .checks import SEP, Violation, check, filtered_hits
 from .guard import Guard, spoiler_hits
 from .examples import Example, Situation, repetition_issues, select_examples
 from .life import KST, current_band, open_members, time_label
@@ -34,7 +33,6 @@ from .world import MemberEvent, resolve_locations
 
 log = logging.getLogger(__name__)
 
-SEP = re.compile(r"\s*/\s*|\n")
 SEARCH_TIMEOUT_S = 1.0  # 가정. 검색·회상이 넘기면 그것 없이 반응한다
 GENERATE_TIMEOUTS = (6.0, 20.0)  # 가정. (첫 조각, 전체) 초
 REMEMBER_TIMEOUT_S = 20.0  # 기억 추출이 멈춰도 멤버의 다음 답장은 처리한다
@@ -69,8 +67,12 @@ class ReactionResult:
     error: str | None = None  # 백엔드·on_message 오류, 빈 생성(empty)
 
     @property
+    def messages(self) -> list[str]:
+        return [m.text for m in self.sent]
+
+    @property
     def text(self) -> str:
-        return " / ".join(m.text for m in self.sent)
+        return " / ".join(self.messages)
 
 
 async def split_messages_stream(chunks: AsyncIterator[str]) -> AsyncIterator[str]:
@@ -221,10 +223,10 @@ async def react(backend: Backend, canon: Canon, spec: dict, member_id: str, publ
         res.error = "empty"
     res.total_ms = _since(t0)
     # 말투·버릇 검사는 전체 반응 단위로(버릇은 여러 메시지에 걸쳐 나타난다)
-    res.violations = check(member_id, res.text, spec, ctx) if res.sent else []
     if res.sent:  # 이미 보낸 뒤라 다시 만들지 않고 기록만 한다
-        res.violations += [Violation(member_id, code, "최근 말을 되풀이" if code == "repeat" else "예시를 거의 그대로 씀")
-                           for code in repetition_issues(res.text, list(recent_texts), [e.text for e in examples])]
+        res.violations = check(member_id, res.text, spec, ctx) + [
+            Violation(member_id, code, "최근 말을 되풀이" if code == "repeat" else "예시를 거의 그대로 씀")
+            for code in repetition_issues(res.text, list(recent_texts), [e.text for e in examples])]
     return res
 
 
@@ -422,7 +424,7 @@ class Station:
             if memory:
                 try:
                     await asyncio.wait_for(
-                        memory.remember(member_id, seq, [m.text for m in result.sent], (reply.fan_id, reply.body)),
+                        memory.remember(member_id, seq, result.messages, (reply.fan_id, reply.body)),
                         REMEMBER_TIMEOUT_S)
                 except Exception as e:  # 저장 실패는 기록만 하고 방송을 계속한다
                     log.warning("%s 기억 저장 실패: %s", member_id, type(e).__name__)
