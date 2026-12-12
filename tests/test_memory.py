@@ -99,7 +99,7 @@ def test_fan_memories_record_the_embed_model(db_url):
 def test_recall_never_returns_another_fans_memory(memory_db):
     add_fan_memory(memory_db, FAN, "시험 기간")
     add_fan_memory(memory_db, OTHER_FAN, "이사 준비")
-    add_fan_memory(memory_db, FAN, "다른 멤버에게 한 말", member="hanbi")
+    add_fan_memory(memory_db, FAN, "다른 멤버에게 한 말", member="otum")
     assert recall(memory_db, query="이사 준비").fan == ["시험 기간"]
     assert recall(memory_db, fan=OTHER_FAN).fan == ["이사 준비"]
     assert recall(memory_db, fan=None).fan == []
@@ -112,7 +112,7 @@ def test_member_memory_from_a_later_release_point_stays_hidden(memory_db):
         got = recall(memory_db, seq=seq, query="8편 뒤에 한 말").member
         assert len(got) == min(3, seq + 1)
         assert all(int(c.split("편")[0]) <= seq for c in got)
-    assert recall(memory_db, member="hanbi").member == []
+    assert recall(memory_db, member="otum").member == []
 
 
 def test_stale_memory_with_now_hidden_words_is_dropped(memory_db):
@@ -182,16 +182,16 @@ def extraction(context=None, salience=0.5, claims=()):
 
 
 def parse(text):
-    return parse_extraction(text, "hanbi", spec["members"], {"place.heaven", "elsewhere"})
+    return parse_extraction(text, "otum", spec["members"], {"place.heaven", "elsewhere"})
 
 
 def test_parse_extraction_keeps_only_known_members_attrs_and_values():
-    good = [("hiems", "awake", False), ("hanbi", "doing", "산책"), ("ver", "location", "elsewhere")]
+    good = [("hiems", "awake", False), ("otum", "doing", "산책"), ("ver", "location", "elsewhere")]
     bad = [("nobody", "awake", True), ("ver", "mood", "좋음"), ("ver", "awake", "false"),
            ("ver", "location", "place.moon"), ("ver", "doing", "  "), ("ver", "doing", 3), (["ver"], "doing", "산책")]
     context, salience, claims = parse(f"```json\n{extraction('시험 기간', 7, good + bad)}\n```")
     assert (context, salience) == ("시험 기간", 1.0)
-    assert claims == [Claim("hanbi", *c) for c in good]
+    assert claims == [Claim("otum", *c) for c in good]
     assert parse('{"context": "  ", "salience": "높음", "claims": ["글", 1]}') == (None, 0.5, [])
     assert parse('{"salience": NaN, "claims": []}') == (None, 0.0, [])  # NaN은 DB에서 가장 큰 값이 된다
 
@@ -216,13 +216,13 @@ def test_remember_stores_fan_context_and_counts_contradictions(memory_db):
             await init_world(conn, spec, 3)
 
     asyncio.run(init())
-    backend = FakeBackend(extraction("시험 기간", 0.8, [("hiems", "awake", False), ("hanbi", "doing", "산책")]))
-    got = use(memory_db, lambda m: m.remember("hanbi", 3, ["히엠 형 자"], (FAN, "나 시험 기간이야")), backend=backend)
+    backend = FakeBackend(extraction("시험 기간", 0.8, [("hiems", "awake", False), ("otum", "doing", "산책")]))
+    got = use(memory_db, lambda m: m.remember("otum", 3, ["히엠 형 자"], (FAN, "나 시험 기간이야")), backend=backend)
     assert got == 1
     assert rows(memory_db, "SELECT fan_id, member_id, content, salience::numeric(2,1)::float, embed_model "
-                           "FROM fan_memories") == [(FAN, "hanbi", "시험 기간", 0.8, "fake")]
-    assert rows(memory_db, "SELECT doing FROM member_state WHERE member_id = 'hanbi'") == [("산책",)]
-    assert rows(memory_db, "SELECT speaker, subject FROM world_contradictions") == [("hanbi", "hiems")]
+                           "FROM fan_memories") == [(FAN, "otum", "시험 기간", 0.8, "fake")]
+    assert rows(memory_db, "SELECT doing FROM member_state WHERE member_id = 'otum'") == [("산책",)]
+    assert rows(memory_db, "SELECT speaker, subject FROM world_contradictions") == [("otum", "hiems")]
     [(system, prompt)] = backend.calls
     assert "히엠 형 자" in prompt and "나 시험 기간이야" in prompt
 

@@ -19,7 +19,7 @@ def mod():
 
 
 def e(i, text):
-    return Example(f"hanbi-{i:04d}", "hanbi", text, {"time": "midday", "event": "idle", "fan_reply": "none", "layer": "surface"})
+    return Example(f"otum-{i:04d}", "otum", text, {"time": "midday", "event": "idle", "fan_reply": "none", "layer": "surface"})
 
 
 RAW = ["가짜 원문 연습 끝나고 붕어빵 사 먹었다", "가짜 원문 오늘 바람이 너무 분다"]
@@ -27,18 +27,18 @@ RAW = ["가짜 원문 연습 끝나고 붕어빵 사 먹었다", "가짜 원문 
 
 def test_near_copy_is_caught(mod):
     got = mod.find_overlaps([e(1, "연습 끝나고 붕어빵 사 먹었다 ㅋㅋ"), e(2, "숙소 불 끄고 누웠어")], RAW)
-    assert [i for i, _ in got] == ["hanbi-0001"]
+    assert [i for i, _ in got] == ["otum-0001"]
 
 
 def test_output_never_contains_raw_text(mod, tmp_path, monkeypatch, capsys):
     (tmp_path / "x.jsonl").write_text(json.dumps({"group": "G", "member": "가", "msgs": [["", RAW[0]]]}, ensure_ascii=False) + "\n", encoding="utf-8")
     bank = tmp_path / "bank"
     bank.mkdir()
-    (bank / "hanbi.json").write_text(json.dumps([{"id": "hanbi-0001", "text": "연습 끝나고 붕어빵 사 먹었다", "tags": {"time": "midday", "event": "idle", "fan_reply": "none", "layer": "surface"}}], ensure_ascii=False), encoding="utf-8")
+    (bank / "otum.json").write_text(json.dumps([{"id": "otum-0001", "text": "연습 끝나고 붕어빵 사 먹었다", "tags": {"time": "midday", "event": "idle", "fan_reply": "none", "layer": "surface"}}], ensure_ascii=False), encoding="utf-8")
     monkeypatch.setenv("AFTER_WHITE_RAW", str(tmp_path))
     assert mod.main(bank) == 1
     out = capsys.readouterr().out
-    assert "hanbi-0001" in out and "붕어빵" not in out
+    assert "otum-0001" in out and "붕어빵" not in out
 
 
 def test_missing_raw_dir_skips(mod, tmp_path, monkeypatch, capsys):

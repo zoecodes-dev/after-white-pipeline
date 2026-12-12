@@ -16,7 +16,7 @@
     {"episode_code": "01", "seq": 1, "stage_no": 1, "title": "천국에는 바람이 불지 않는다", "focus_member": null, "missing_thing": "바람"},
     {"episode_code": "02", "seq": 2, "stage_no": 1, "title": "첫 음이 나오지 않아", "focus_member": "ver", "missing_thing": "밤"},
     {"episode_code": "03", "seq": 3, "stage_no": 1, "title": "모두가 빛나는 곳에서", "focus_member": "hyun", "missing_thing": "그림자"},
-    {"episode_code": "04", "seq": 4, "stage_no": 1, "title": "비 한 방울 없는 날", "focus_member": "hanbi", "missing_thing": "비"},
+    {"episode_code": "04", "seq": 4, "stage_no": 1, "title": "비 한 방울 없는 날", "focus_member": "otum", "missing_thing": "비"},
     {"episode_code": "05", "seq": 5, "stage_no": 1, "title": "아무것도 남지 않는 눈", "focus_member": "hiems", "missing_thing": "흔적"},
     {"episode_code": "06", "seq": 6, "stage_no": 1, "title": "떨어질 수 없는 절벽", "focus_member": "anjo", "missing_thing": "떨어짐"},
     {"episode_code": "07", "seq": 7, "stage_no": 1, "title": "천국에 없던 것들", "focus_member": null, "missing_thing": null},
@@ -25,7 +25,7 @@
   "entities": [
     {"entity_id": "ver", "kind": "member", "name": "베르", "aliases": ["Ver", "봄"],
      "attrs": {"season": "봄", "name_origin": "라틴어 ver(봄)", "fear": "시작", "color": "#F2B3C3", "prop": "symbol.mirror_shard", "outfit_quirk": "셔츠 첫 단추를 늘 못 채움", "face": "동그란 얼굴, 처진 눈, 덧니"}},
-    {"entity_id": "hanbi", "kind": "member", "name": "오툼", "aliases": ["Otum", "가을"],
+    {"entity_id": "otum", "kind": "member", "name": "오툼", "aliases": ["Otum", "가을"],
      "attrs": {"season": "가을", "name_origin": "라틴어 autumnus(가을)", "fear": "버려짐", "color": "#F2C98C", "prop": "symbol.paper_boat", "outfit_quirk": "재킷을 어깨에만 걸침, 소매 끝이 늘 젖음", "face": "긴 얼굴, 가늘게 올라간 눈, 오른쪽 눈 밑 점"}},
     {"entity_id": "hyun", "kind": "member", "name": "현", "aliases": ["Hyun", "여름", "炫"],
      "attrs": {"season": "여름", "name_origin": "밝을 현(炫)", "fear": "빛나지 못함", "color": "#8FC7CC", "prop": "symbol.lantern", "outfit_quirk": "가장 완벽하게 갖춰 입고 은색 브로치", "face": "여우 눈, 한쪽 보조개"}},
@@ -39,8 +39,8 @@
     {"entity_id": "place.human_world", "kind": "place", "name": "인간 세계", "aliases": ["비 오는 도시"], "attrs": {}},
 
     {"entity_id": "symbol.mirror_shard", "kind": "symbol", "name": "거울 조각 목걸이", "aliases": ["거울 조각"], "attrs": {"owner": "ver"}},
-    {"entity_id": "symbol.paper_boat", "kind": "symbol", "name": "종이배", "aliases": [], "attrs": {"owner": "hanbi"}},
-    {"entity_id": "symbol.wet_sleeve", "kind": "symbol", "name": "젖은 소매", "aliases": ["물방울"], "attrs": {"owner": "hanbi"}},
+    {"entity_id": "symbol.paper_boat", "kind": "symbol", "name": "종이배", "aliases": [], "attrs": {"owner": "otum"}},
+    {"entity_id": "symbol.wet_sleeve", "kind": "symbol", "name": "젖은 소매", "aliases": ["물방울"], "attrs": {"owner": "otum"}},
     {"entity_id": "symbol.lantern", "kind": "symbol", "name": "유리 랜턴", "aliases": ["랜턴"], "attrs": {"owner": "hyun"}},
     {"entity_id": "symbol.mitten", "kind": "symbol", "name": "한 짝만 남은 털장갑", "aliases": ["장갑"], "attrs": {"owner": "hiems"}},
     {"entity_id": "symbol.star_marks", "kind": "symbol", "name": "소매 끝의 별 자국", "aliases": ["별 자국"], "attrs": {"owner": "anjo"}},
@@ -84,8 +84,8 @@
     {"decided_on": "2026-12-07", "decision": "날개·후광 대신 '색이 없는 천사' 콘셉트", "reason": "기존 곡의 날개 이미지와 겹치지 않고, 아카이브의 잉크·도화지 메모로 고유한 시그니처 장면을 만든다", "rejected": [{"option": "날개", "why_rejected": "기존 IP와 중복"}, {"option": "후광", "why_rejected": "표현이 어렵고 지루함"}], "affects": ["rule.colorless_heaven"]},
     {"decided_on": "2026-12-07", "decision": "안주의 상징은 소매 끝 별 자국(밤)", "reason": "하얀 천국과 검게 물드는 피부가 특정 집단 비하 클리셰로 읽힐 위험 차단", "rejected": [{"option": "손끝의 검은 얼룩", "why_rejected": "피부색 변화로 읽힘"}, {"option": "피부의 반점", "why_rejected": "피부 질환 낙인을 연상"}], "affects": ["anjo", "symbol.star_marks"]},
     {"decided_on": "2026-12-07", "decision": "히엠의 상징은 한 짝만 남은 털장갑", "reason": "장식적이지 않은 일상 소품으로 '잊히지 않았다'를 회수", "rejected": [{"option": "눈송이 귀걸이", "why_rejected": "장식적이고 직접적"}, {"option": "스노우볼", "why_rejected": "소품 티가 남"}], "affects": ["hiems", "symbol.mitten"]},
-    {"decided_on": "2026-12-07", "decision": "팔레트는 새벽 파스텔", "reason": "네 색이 모였을 때 어우러지도록 밝기·채도를 한 줄로 맞춤", "rejected": [{"option": "제각각 밝기의 원색", "why_rejected": "모이면 조화롭지 않음"}], "affects": ["ver", "hanbi", "hyun", "hiems"]},
-    {"decided_on": "2026-12-07", "decision": "의상은 더보이즈 '리빌' 블랙 무대의상의 화이트 반전 + 멤버별 입는 방식", "reason": "실제 무대의상 문법을 따르고 두려움을 입는 방식으로 숨김", "rejected": [{"option": "아이템별 구분(니트·코트)", "why_rejected": "뻔하고 지루함"}], "affects": ["ver", "hanbi", "hyun", "hiems", "anjo"]},
+    {"decided_on": "2026-12-07", "decision": "팔레트는 새벽 파스텔", "reason": "네 색이 모였을 때 어우러지도록 밝기·채도를 한 줄로 맞춤", "rejected": [{"option": "제각각 밝기의 원색", "why_rejected": "모이면 조화롭지 않음"}], "affects": ["ver", "otum", "hyun", "hiems"]},
+    {"decided_on": "2026-12-07", "decision": "의상은 더보이즈 '리빌' 블랙 무대의상의 화이트 반전 + 멤버별 입는 방식", "reason": "실제 무대의상 문법을 따르고 두려움을 입는 방식으로 숨김", "rejected": [{"option": "아이템별 구분(니트·코트)", "why_rejected": "뻔하고 지루함"}], "affects": ["ver", "otum", "hyun", "hiems", "anjo"]},
     {"decided_on": "2026-12-07", "decision": "음악 레퍼런스 Jadu Heart 'U', 장르 스터터 하우스", "reason": "묵직하고 다이내믹한 보컬 찹이 몽환적인 화면과 대비, 숏폼 훅에 강함", "rejected": [{"option": "트립합", "why_rejected": "레퍼런스의 결과 다름"}], "affects": []},
     {"decided_on": "2026-12-07", "decision": "편마다 0~1.5초 훅 컷과 루프 구조", "reason": "쇼츠는 첫 2~3초에 이탈이 결정됨", "rejected": [{"option": "넓은 풍경으로 천천히 시작", "why_rejected": "초반 이탈"}], "affects": []}
   ]

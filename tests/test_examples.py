@@ -8,15 +8,15 @@ from afterwhite.examples import Example, load_bank, speakable, validate_bank
 
 ROOT = Path(__file__).resolve().parents[1]
 BANK_DIR = ROOT / "seed" / "examples"
-MEMBERS = ["ver", "hanbi", "hyun", "hiems", "anjo"]
+MEMBERS = ["ver", "otum", "hyun", "hiems", "anjo"]
 
 
-def ex(i, member="hanbi", layer="surface", reveal=0, **tags):
+def ex(i, member="otum", layer="surface", reveal=0, **tags):
     t = {"time": "midday", "event": "idle", "fan_reply": "none", "layer": layer} | tags
     return {"id": f"{member}-{i:04d}", "text": f"새로 쓴 예시 {i}", "tags": t, "reveal_after_seq": reveal}
 
 
-def write_bank(tmp_path, items, member="hanbi"):
+def write_bank(tmp_path, items, member="otum"):
     (tmp_path / f"{member}.json").write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")
     return tmp_path
 
@@ -49,15 +49,15 @@ def test_missing_layer_is_rejected(tmp_path):
 
 
 def test_joint_needs_two_members(tmp_path):
-    item = ex(1, member="joint") | {"with": ["hanbi"]}
+    item = ex(1, member="joint") | {"with": ["otum"]}
     with pytest.raises(ValueError, match="두 명"):
         validate_bank(load_bank(write_bank(tmp_path, [item], member="joint")))
 
 
 def test_speakable_drops_hidden_and_future(tmp_path):
     bank = load_bank(write_bank(tmp_path, [ex(1, reveal=0), ex(2, reveal=5), ex(3, reveal=None)]))
-    assert [e.id for e in speakable(bank["hanbi"], published_seq=3)] == ["hanbi-0001"]
-    assert [e.id for e in speakable(bank["hanbi"], published_seq=5)] == ["hanbi-0001", "hanbi-0002"]
+    assert [e.id for e in speakable(bank["otum"], published_seq=3)] == ["otum-0001"]
+    assert [e.id for e in speakable(bank["otum"], published_seq=5)] == ["otum-0001", "otum-0002"]
 
 
 # 고르기 ----------------------------------------------------------------------
@@ -80,49 +80,49 @@ def ids(es):
 
 
 def test_best_matching_tags_come_first(bank20):
-    got = select_examples(bank20, "hanbi", MEAL, published_seq=1, recent=[], k=2, rng=random.Random(0))
+    got = select_examples(bank20, "otum", MEAL, published_seq=1, recent=[], k=2, rng=random.Random(0))
     assert all(e.tags["event"] == "meal" and e.tags["time"] == "midday" for e in got)
 
 
 def test_leak_only_when_allowed(bank20):
-    no = select_examples(bank20, "hanbi", MEAL, 1, [], k=10, rng=random.Random(0))
+    no = select_examples(bank20, "otum", MEAL, 1, [], k=10, rng=random.Random(0))
     assert all(e.tags["layer"] != "leak" for e in no)
-    yes = select_examples(bank20, "hanbi", Situation("midday", "meal", "none", leak_ok=True), 1, [], k=19, rng=random.Random(0))
+    yes = select_examples(bank20, "otum", Situation("midday", "meal", "none", leak_ok=True), 1, [], k=19, rng=random.Random(0))
     assert any(e.tags["layer"] == "leak" for e in yes)
 
 
 def test_hidden_examples_never_selected(bank20):
-    got = select_examples(bank20, "hanbi", MEAL, 99, [], k=19, rng=random.Random(0))
-    assert "hanbi-0020" not in ids(got)
+    got = select_examples(bank20, "otum", MEAL, 99, [], k=19, rng=random.Random(0))
+    assert "otum-0020" not in ids(got)
 
 
 def test_recent_are_skipped_when_enough_left(bank20):
-    recent = ["hanbi-0001", "hanbi-0003"]
-    got = select_examples(bank20, "hanbi", MEAL, 1, recent, k=4, rng=random.Random(0))
+    recent = ["otum-0001", "otum-0003"]
+    got = select_examples(bank20, "otum", MEAL, 1, recent, k=4, rng=random.Random(0))
     assert not set(recent) & set(ids(got))
 
 
 def test_oldest_recent_comes_back_first_when_short(tmp_path):
     bank = load_bank(write_bank(tmp_path, [ex(i) for i in range(1, 4)]))
     # 앞이 가장 최근: 0003이 제일 오래전에 씀
-    got = select_examples(bank, "hanbi", MEAL, 1, ["hanbi-0001", "hanbi-0002", "hanbi-0003"], k=1, rng=random.Random(0))
-    assert ids(got) == ["hanbi-0003"]
+    got = select_examples(bank, "otum", MEAL, 1, ["otum-0001", "otum-0002", "otum-0003"], k=1, rng=random.Random(0))
+    assert ids(got) == ["otum-0003"]
 
 
 def test_no_matching_tags_still_returns_k(bank20):
-    got = select_examples(bank20, "hanbi", Situation("morning", "stage", "praise"), 1, [], k=6, rng=random.Random(0))
+    got = select_examples(bank20, "otum", Situation("morning", "stage", "praise"), 1, [], k=6, rng=random.Random(0))
     assert len(got) == 6
     assert all(e.tags["layer"] == "surface" for e in got)
 
 
 def test_one_event_does_not_take_over(bank20):
-    got = select_examples(bank20, "hanbi", MEAL, 1, [], k=6, rng=random.Random(0))
+    got = select_examples(bank20, "otum", MEAL, 1, [], k=6, rng=random.Random(0))
     assert max(sum(e.tags["event"] == ev for e in got) for ev in {"meal", "practice"}) <= 3
 
 
 def test_same_seed_same_result(bank20):
-    a = select_examples(bank20, "hanbi", MEAL, 1, [], k=5, rng=random.Random(7))
-    b = select_examples(bank20, "hanbi", MEAL, 1, [], k=5, rng=random.Random(7))
+    a = select_examples(bank20, "otum", MEAL, 1, [], k=5, rng=random.Random(7))
+    b = select_examples(bank20, "otum", MEAL, 1, [], k=5, rng=random.Random(7))
     assert ids(a) == ids(b)
 
 

@@ -1,7 +1,7 @@
 """2단계 콘티 초안 만들기. 결과는 runs/conti-<시각>.md. 통과 못 하면 종료 코드 1.
 
 사용 예:
-python scripts/draft_conti.py --backend claude --model sonnet [--member hanbi]
+python scripts/draft_conti.py --backend claude --model sonnet [--member otum]
 OPENAI_API_KEY=... python scripts/draft_conti.py --backend openai --model <모델>
 
 CLI 구독 백엔드는 본인 테스트 전용이다. 팬 방송 경로와는 이어지지 않는다.

@@ -14,7 +14,7 @@ def at(h, m=0):
 
 @pytest.mark.parametrize("h,m,owner", [
     (5, 59, "hiems"), (6, 0, "ver"), (10, 59, "ver"), (11, 0, "hyun"),
-    (16, 0, "hanbi"), (20, 59, "hanbi"), (21, 0, "hiems"), (0, 0, "hiems"),
+    (16, 0, "otum"), (20, 59, "otum"), (21, 0, "hiems"), (0, 0, "hiems"),
 ])
 def test_band_boundaries_in_kst(h, m, owner):
     assert current_band(at(h, m)).owner == owner
@@ -80,7 +80,7 @@ def test_schedule_for_band():
 
 def test_cooldown_blocks_recent_events():
     world = WorldState.initial(SPEC, 3)
-    events = [ev(1, ["ver", "hyun"]), ev(2, ["hanbi"])]
+    events = [ev(1, ["ver", "hyun"]), ev(2, ["otum"])]
     got = plan_day(events, world, DAY, 3, {"e1": DAY - timedelta(days=1)}, random.Random(0), n=3)
     assert [e.event_id for e in got] == ["e2"]
 
@@ -94,7 +94,7 @@ def test_hidden_and_future_events_not_planned():
 
 def test_after_08_heaven_events_only_with_anjo():
     world = WorldState.initial(SPEC, 8)
-    events = [ev(1, ["hanbi", "anjo"]), ev(2, ["anjo"]), ev(3, ["hanbi", "hyun"], place="place.human_world")]
+    events = [ev(1, ["otum", "anjo"]), ev(2, ["anjo"]), ev(3, ["otum", "hyun"], place="place.human_world")]
     got = plan_day(events, world, DAY, 8, {}, random.Random(0), n=3)
     assert sorted(e.event_id for e in got) == ["e2", "e3"]
     assert all(world.check_event_consistency(e) == [] for e in got)
@@ -103,15 +103,15 @@ def test_after_08_heaven_events_only_with_anjo():
 def test_no_night_in_heaven():
     world = WorldState.initial(SPEC, 3)
     assert world.time_of_day != "밤"
-    assert world.time_of("hanbi", at(22)) == "히엠의 시간"
+    assert world.time_of("otum", at(22)) == "히엠의 시간"
     after = WorldState.initial(SPEC, 8)
-    assert after.time_of("hanbi", at(22)) == "밤"
+    assert after.time_of("otum", at(22)) == "밤"
     assert after.time_of("anjo", at(22)) == "히엠의 시간"
 
 
 def test_today_is_planned_once_per_day_and_respects_cooldown():
     from afterwhite.life import make_today
-    events = [ev(1, ["ver"], cooldown=2), ev(2, ["hanbi"], cooldown=2)]
+    events = [ev(1, ["ver"], cooldown=2), ev(2, ["otum"], cooldown=2)]
     clock = {"now": at(9)}
     today = make_today(events, SPEC, 3, lambda: clock["now"], rng=random.Random(0), n=1)
     first = today()
@@ -122,10 +122,10 @@ def test_today_is_planned_once_per_day_and_respects_cooldown():
 
 
 def test_noon_is_hyun_summer_and_evening_is_autumn_otum():
-    """현은 여름(한낮 햇살), 오툼(hanbi)은 가을(해 질 녘). 색도 계절을 따라간다."""
+    """현은 여름(한낮 햇살), 오툼(otum)은 가을(해 질 녘). 색도 계절을 따라간다."""
     noon, dusk = current_band(at(12)), current_band(at(17))
     assert (noon.key, noon.owner, noon.label, noon.color) == ("summer", "hyun", "현의 시간", "#8FC7CC")
-    assert (dusk.key, dusk.owner, dusk.label, dusk.color) == ("autumn", "hanbi", "오툼의 시간", "#F2C98C")
+    assert (dusk.key, dusk.owner, dusk.label, dusk.color) == ("autumn", "otum", "오툼의 시간", "#F2C98C")
 
 
 def test_episode_focus_member_is_open_for_three_days_after_release():

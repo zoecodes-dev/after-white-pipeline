@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .checks import split_messages
 
-MEMBERS = frozenset({"ver", "hanbi", "hyun", "hiems", "anjo"})
+MEMBERS = frozenset({"ver", "otum", "hyun", "hiems", "anjo"})
 TAGS: dict[str, frozenset[str]] = {
     "time": frozenset({"morning", "midday", "afternoon", "rest"}),
     "event": frozenset({"meal", "practice", "stage", "app_glitch", "member_drop_in", "idle", "outside_world"}),

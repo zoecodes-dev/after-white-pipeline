@@ -129,7 +129,7 @@ def test_judge_still_gets_what_the_member_does_not_know_once_leak_hits_applies_l
 
 
 def test_check_message_passes_ordinary_talk_and_blocks_hidden():
-    assert asyncio.run(GATE.check_message("거기 비 와?", "hanbi", 0, "오늘 힘들었어")) == []
+    assert asyncio.run(GATE.check_message("거기 비 와?", "otum", 0, "오늘 힘들었어")) == []
     assert CAUGHT
     assert asyncio.run(GATE.check_message(CAUGHT[0].statement, "anjo", 0, None))
 

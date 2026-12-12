@@ -96,18 +96,18 @@ def test_own_location_claim_is_recorded_not_applied(world_db):
 
 def test_claim_about_another_member_is_never_applied(world_db):
     async def body(conn):
-        assert await apply_claim(conn, spec, 3, Claim("hanbi", "hiems", "awake", False))
-        assert not await apply_claim(conn, spec, 3, Claim("hanbi", "hiems", "awake", True))
+        assert await apply_claim(conn, spec, 3, Claim("otum", "hiems", "awake", False))
+        assert not await apply_claim(conn, spec, 3, Claim("otum", "hiems", "awake", True))
         # 아직 아무도 말하지 않은 doing과는 어긋날 수 없다
-        assert not await apply_claim(conn, spec, 3, Claim("hanbi", "hiems", "doing", "낮잠"))
+        assert not await apply_claim(conn, spec, 3, Claim("otum", "hiems", "doing", "낮잠"))
         await apply_claim(conn, spec, 3, Claim("hiems", "hiems", "doing", "산책"))
-        assert await apply_claim(conn, spec, 3, Claim("hanbi", "hiems", "doing", "낮잠"))
+        assert await apply_claim(conn, spec, 3, Claim("otum", "hiems", "doing", "낮잠"))
         return await load_world(conn, spec, 3)
 
     world = with_conn(world_db, body)
     assert (world.members["hiems"].awake, world.members["hiems"].doing) == (True, "산책")
-    assert contradictions(world_db) == [("hanbi", "hiems", "awake", "False", "True"),
-                                        ("hanbi", "hiems", "doing", "낮잠", "산책")]
+    assert contradictions(world_db) == [("otum", "hiems", "awake", "False", "True"),
+                                        ("otum", "hiems", "doing", "낮잠", "산책")]
 
 
 @pytest.mark.parametrize("claim", [Claim("ver", "nobody", "awake", True), Claim("ver", "ver", "location; DROP", "x")])

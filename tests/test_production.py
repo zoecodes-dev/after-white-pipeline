@@ -70,8 +70,8 @@ def test_draft_prompt_holds_only_the_allow_list():
 
 def test_member_option_only_picks_the_focus():
     _, [(_, plain)], _ = run()
-    _, [(_, focused)], _ = run(member_id="hanbi")
-    assert focused.replace(f"\n[중심 멤버] {canon.entities['hanbi']['name']}", "") == plain != focused
+    _, [(_, focused)], _ = run(member_id="otum")
+    assert focused.replace(f"\n[중심 멤버] {canon.entities['otum']['name']}", "") == plain != focused
     with pytest.raises(ValueError):
         run(member_id="없는 멤버")
 
@@ -134,7 +134,7 @@ def test_script_saves_the_last_draft_and_reports_failure_by_exit_code(tmp_path, 
     fake = Replies(*["컷 1. 비 오는 거리", verdict] * 3)
     monkeypatch.setattr(script, "backend_for", lambda name, model: fake)
 
-    assert asyncio.run(script.main(["--member", "hanbi"], out_dir=tmp_path)) == code
+    assert asyncio.run(script.main(["--member", "otum"], out_dir=tmp_path)) == code
     [saved] = tmp_path.glob("conti-*.md")
     text = saved.read_text(encoding="utf-8")
     assert f"- 결과: {result}\n" in text and "컷 1. 비 오는 거리" in text

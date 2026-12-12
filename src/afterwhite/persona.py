@@ -27,7 +27,7 @@ def load_spec(path: str | Path) -> dict:
 def validate_spec(spec: dict) -> None:
     problems = []
     members = spec["members"]
-    if set(members) != {"ver", "hanbi", "hyun", "hiems", "anjo"}:
+    if set(members) != {"ver", "otum", "hyun", "hiems", "anjo"}:
         problems.append("멤버 다섯 명이 아님")
     for mid, m in members.items():
         surface = m.get("surface", {})

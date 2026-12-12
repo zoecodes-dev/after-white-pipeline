@@ -191,7 +191,7 @@ class ReplyIn(BaseModel):
     model_config = ConfigDict(extra="forbid")  # 기본값은 모르는 필드를 무시한다
 
     fan_id: UUID
-    to_member: Literal["ver", "hanbi", "hyun", "hiems", "anjo"]
+    to_member: Literal["ver", "otum", "hyun", "hiems", "anjo"]
     body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=REPLY_MAX,
                                            pattern=r"^[^\x00]*$")]
 

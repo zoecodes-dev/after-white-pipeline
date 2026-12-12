@@ -369,6 +369,6 @@ def test_measure_script_runs_with_a_fake_model(seeded, capsys):
 
 
 def test_frame_carries_member_time_of_sent_at():
-    frame = server._frame(Event(7, "hanbi", "응", "2026-12-12T22:00:00+09:00"))
+    frame = server._frame(Event(7, "otum", "응", "2026-12-12T22:00:00+09:00"))
     band = json.loads(frame.split("data: ")[1])["band"]
     assert band == {"key": "winter", "owner": "hiems", "color": "#CBD6E6", "label": "히엠의 시간"}

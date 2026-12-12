@@ -9,7 +9,7 @@ from afterwhite.persona import load_spec, system_card, turn_reminder
 from afterwhite.world import Claim, MemberEvent, WorldState
 
 ROOT = Path(__file__).resolve().parents[1]
-MEMBERS = ["ver", "hanbi", "hyun", "hiems", "anjo"]
+MEMBERS = ["ver", "otum", "hyun", "hiems", "anjo"]
 
 
 @pytest.fixture(scope="module")
@@ -25,7 +25,7 @@ def spec():
 # 명세 자체 ------------------------------------------------------------------
 def test_spec_valid(spec):
     assert spec["fan_name"]["ko"] == "위드"
-    assert spec["members"]["hanbi"]["uses_neo"]
+    assert spec["members"]["otum"]["uses_neo"]
     assert not any(spec["members"][m]["uses_neo"] for m in ["ver", "hyun", "hiems", "anjo"])
 
 
@@ -44,7 +44,7 @@ def test_quirk_count_limit_is_gone(spec):
     import copy
     from afterwhite.persona import validate_spec
     s = copy.deepcopy(spec)
-    s["members"]["hanbi"]["surface"]["typing"] += ["셋째 습관", "넷째 습관"]
+    s["members"]["otum"]["surface"]["typing"] += ["셋째 습관", "넷째 습관"]
     validate_spec(s)
 
 
@@ -101,7 +101,7 @@ def test_no_production_terms_in_prompt(canon, spec, member_id):
 
 def test_production_only_relationship_hidden(canon, spec):
     for seq in range(0, 9):
-        assert "두고 온 사람" not in system_card(canon, spec, "hanbi", seq)
+        assert "두고 온 사람" not in system_card(canon, spec, "otum", seq)
         assert "첫 반말" not in system_card(canon, spec, "anjo", seq)
 
 
@@ -113,7 +113,7 @@ def test_member_does_not_know_what_fans_know(canon, spec):
 def test_anjo_alone_after_08(canon, spec):
     assert "혼자" not in system_card(canon, spec, "anjo", 7)
     assert "혼자" in system_card(canon, spec, "anjo", 8)
-    assert "닿지 않는다" in system_card(canon, spec, "hanbi", 8)
+    assert "닿지 않는다" in system_card(canon, spec, "otum", 8)
 
 
 # 사실 공급원: 받은 문장도 다시 거른다 ----------------------------------------
@@ -130,13 +130,13 @@ def test_leaky_fact_source_cannot_put_hidden_facts_in_card(canon, spec, member_i
 
 def test_card_holds_only_the_given_facts_in_rank_order(canon, spec):
     first, second, third = [f.statement for f in canon.visible_facts(Audience.FAN, 6)][:3]
-    card = system_card(canon, spec, "hanbi", 6, facts=[second, first, second])
+    card = system_card(canon, spec, "otum", 6, facts=[second, first, second])
     assert f"- {second}\n- {first}\n" in card
     assert card.count(second) == 1 and third not in card
 
 
 def test_card_with_no_facts_stays_off_the_world(canon, spec):
-    card = system_card(canon, spec, "hanbi", 8, facts=[])
+    card = system_card(canon, spec, "otum", 8, facts=[])
     assert "세계 이야기는 하지 않는다" in card
     assert not any(f.statement in card for f in canon.facts)
 
@@ -152,34 +152,34 @@ def test_interjection_blocked_across_worlds(spec):
     after = WorldState.initial(spec, published_seq=8)
     assert before.can_interject("hiems", "anjo")
     assert not after.can_interject("hiems", "anjo")
-    assert after.can_interject("hiems", "hanbi")
+    assert after.can_interject("hiems", "otum")
     # 안주는 넷을 볼 수 있지만, 넷은 안주를 듣지 못한다
-    assert after.can_hear("anjo", "hanbi")
-    assert not after.can_hear("hanbi", "anjo")
+    assert after.can_hear("anjo", "otum")
+    assert not after.can_hear("otum", "anjo")
 
 
 def test_sleeping_member_contradiction(spec):
     w = WorldState.initial(spec, published_seq=3)
     w.members["hiems"].awake = False
-    assert w.check_claim(Claim("hanbi", "hiems", "awake", False)) == []
+    assert w.check_claim(Claim("otum", "hiems", "awake", False)) == []
     assert w.check_broadcast("hiems")  # 자는데 방송하면 모순
     w.members["hiems"].awake = True
-    assert w.check_claim(Claim("hanbi", "hiems", "awake", False))  # 깨어 있는데 잔다고 하면 모순
+    assert w.check_claim(Claim("otum", "hiems", "awake", False))  # 깨어 있는데 잔다고 하면 모순
 
 
 def test_shared_event_across_worlds_is_inconsistent(spec):
     w = WorldState.initial(spec, published_seq=8)
     ok = MemberEvent("e1", "현이 베르 단추를 채우려다 실패", ["hyun", "ver"],
-                     {"ver": "아 잠깐 / 현이 형이 단추를", "hyun": "베르 단추는 포기했어요.", "hanbi": "둘이 또 싸움 ㅋㅋ"})
-    bad = MemberEvent("e2", "안주와 오툼이 같이 장난침", ["anjo", "hanbi"])
+                     {"ver": "아 잠깐 / 현이 형이 단추를", "hyun": "베르 단추는 포기했어요.", "otum": "둘이 또 싸움 ㅋㅋ"})
+    bad = MemberEvent("e2", "안주와 오툼이 같이 장난침", ["anjo", "otum"])
     assert w.check_event_consistency(ok) == []
     assert w.check_event_consistency(bad)
 
 
 def test_same_weather_for_same_place(spec):
     w = WorldState.initial(spec, published_seq=8)
-    assert w.weather_at("hanbi") == w.weather_at("hiems")
-    assert w.weather_at("anjo") != w.weather_at("hanbi")
+    assert w.weather_at("otum") == w.weather_at("hiems")
+    assert w.weather_at("anjo") != w.weather_at("otum")
 
 
 # v2 카드: 평소가 먼저, 두려움은 말하지 않는다 ------------------------------------
@@ -219,28 +219,28 @@ def test_hyun_praise_needs_no_reask(spec):
 
 def test_typing_habits_still_checked(spec):
     assert any(v.code == "register" for v in check("ver", "오늘 연습 끝났어", spec))
-    assert any(v.code == "register" for v in check("hanbi", "밥 먹었어요", spec))
+    assert any(v.code == "register" for v in check("otum", "밥 먹었어요", spec))
     assert any(v.code == "punctuation" for v in check("hyun", "오늘 연습했어요", spec))
 
 
 def test_leak_twice_in_one_broadcast_is_overuse(spec):
     once = ["오늘 덥다 / 내일도 올 거지", "물 마셔"]
     twice = once + ["벌써 가? / 또 와"]
-    assert [v.code for v in broadcast_issues("hanbi", once, spec)] == ["leak_unprompted"]  # 계기 없이 샘
-    assert broadcast_issues("hanbi", once, spec, leak_ok=True) == []
-    assert [v.code for v in broadcast_issues("hanbi", twice, spec, leak_ok=True)] == ["leak_overuse"]
+    assert [v.code for v in broadcast_issues("otum", once, spec)] == ["leak_unprompted"]  # 계기 없이 샘
+    assert broadcast_issues("otum", once, spec, leak_ok=True) == []
+    assert [v.code for v in broadcast_issues("otum", twice, spec, leak_ok=True)] == ["leak_overuse"]
 
 
 def test_lore_more_than_one_in_ten_is_heavy(spec):
     plain = ["연습 끝", "밥 먹자", "졸려", "물 마셔", "숙소 가자", "간식 있어", "덥다", "춥다", "자자"]
-    assert broadcast_issues("hanbi", plain + ["천국 공기 좋다"], spec) == []
-    heavy = broadcast_issues("hanbi", plain[:8] + ["천국 공기 좋다", "호수 보러 가자"], spec)
+    assert broadcast_issues("otum", plain + ["천국 공기 좋다"], spec) == []
+    heavy = broadcast_issues("otum", plain[:8] + ["천국 공기 좋다", "호수 보러 가자"], spec)
     assert [v.code for v in heavy] == ["lore_heavy"]
 
 
 def test_autumn_member_is_otum_and_summer_is_hyun():
     canon = {e["entity_id"]: e for e in json.loads((ROOT / "seed" / "canon.json").read_text(encoding="utf-8"))["entities"]}
-    assert (canon["hanbi"]["name"], canon["hanbi"]["attrs"]["season"], canon["hanbi"]["attrs"]["color"]) == ("오툼", "가을", "#F2C98C")
+    assert (canon["otum"]["name"], canon["otum"]["attrs"]["season"], canon["otum"]["attrs"]["color"]) == ("오툼", "가을", "#F2C98C")
     assert (canon["hyun"]["name"], canon["hyun"]["attrs"]["season"], canon["hyun"]["attrs"]["color"]) == ("현", "여름", "#8FC7CC")
     assert "한비" not in (ROOT / "seed" / "personas.json").read_text(encoding="utf-8")
 
@@ -248,7 +248,7 @@ def test_autumn_member_is_otum_and_summer_is_hyun():
 def test_episodes_follow_the_seasons_summer_hyun_before_autumn_otum():
     data = json.loads((ROOT / "seed" / "canon.json").read_text(encoding="utf-8"))
     focus = {e["episode_code"]: e["focus_member"] for e in data["episodes"]}
-    assert (focus["02"], focus["03"], focus["04"], focus["05"]) == ("ver", "hyun", "hanbi", "hiems")
+    assert (focus["02"], focus["03"], focus["04"], focus["05"]) == ("ver", "hyun", "otum", "hiems")
     reveal = {(f["entity_id"], f["layer"]): (f["reveal_after_seq"], f.get("plant_episode")) for f in data["facts"]}
     assert reveal[("symbol.lantern", "canon")] == (3, "03")
     assert reveal[("symbol.paper_boat", "canon")] == (4, "04")
@@ -317,3 +317,16 @@ def test_ver_profile_is_filled(spec, canon):
     assert "실패도 없을 것 같아서" in m["cover"]
     assert any("처음 왔" in l["when"] for l in m["leaks"])
     assert "거울" not in json.dumps(m, ensure_ascii=False)  # 정본 소품은 프로필에 두지 않는다
+
+
+# 오툼 평소 프로필(Task 11) ----------------------------------------------------------
+def test_otum_profile_is_filled(spec, canon):
+    m = spec["members"]["otum"]
+    s = m["surface"]
+    assert s["likes"] and s["dislikes"] and len(s["topics"]) >= 4
+    card = system_card(canon, spec, "otum", 4)
+    assert "안주 몫" in card and "창가" in card
+    assert "다시 와 줄 것 같아서" in m["cover"]
+    assert any("자러 갈게" in l["when"] for l in m["leaks"])
+    profile = json.dumps(m, ensure_ascii=False)
+    assert "소매" not in profile and "가을비" not in profile  # 4편 공개 정본은 프로필에 두지 않는다

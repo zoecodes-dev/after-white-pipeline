@@ -21,7 +21,7 @@ HESITATIONS = ("아 잠깐", "그게", "그게 그러니까", "아", "아 아니
 # ponytail: 낱말 규칙이라 다른 표현으로 새면 못 센다. 히엠(진지하게 말함)은 규칙으로 잡기 어려워 비워 둔다.
 LEAK_MARKERS = {
     "ver": re.compile(r"^(아 잠깐|그게 그러니까)"),
-    "hanbi": re.compile(r"(내일도|또)\s?(올|와)"),
+    "otum": re.compile(r"(내일도|또)\s?(올|와)"),
     "hyun": re.compile(r"진짜\?\s*진짜"),
     "anjo": re.compile(r"^죄송"),
 }
@@ -88,7 +88,7 @@ def check(member_id: str, text: str, spec: dict, context: dict | None = None) ->
         if first == "banmal":
             v("register", "처음부터 반말")
 
-    elif member_id == "hanbi":
+    elif member_id == "otum":
         if "jondaet" in regs:
             v("register", "오툼이 존댓말을 씀")
         if ctx.get("fan_apologized") and re.search(r"(내일도|또)\s?(올|와)", text):
