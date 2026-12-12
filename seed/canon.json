@@ -25,7 +25,7 @@
   "entities": [
     {"entity_id": "ver", "kind": "member", "name": "베르", "aliases": ["Ver", "봄"],
      "attrs": {"season": "봄", "name_origin": "라틴어 ver(봄)", "fear": "시작", "color": "#F2B3C3", "prop": "symbol.mirror_shard", "outfit_quirk": "셔츠 첫 단추를 늘 못 채움", "face": "동그란 얼굴, 처진 눈, 덧니"}},
-    {"entity_id": "hanbi", "kind": "member", "name": "오툼", "aliases": ["Autum", "가을"],
+    {"entity_id": "hanbi", "kind": "member", "name": "오툼", "aliases": ["Otum", "가을"],
      "attrs": {"season": "가을", "name_origin": "라틴어 autumnus(가을)", "fear": "버려짐", "color": "#F2C98C", "prop": "symbol.paper_boat", "outfit_quirk": "재킷을 어깨에만 걸침, 소매 끝이 늘 젖음", "face": "긴 얼굴, 가늘게 올라간 눈, 오른쪽 눈 밑 점"}},
     {"entity_id": "hyun", "kind": "member", "name": "현", "aliases": ["Hyun", "여름", "炫"],
      "attrs": {"season": "여름", "name_origin": "밝을 현(炫)", "fear": "빛나지 못함", "color": "#8FC7CC", "prop": "symbol.lantern", "outfit_quirk": "가장 완벽하게 갖춰 입고 은색 브로치", "face": "여우 눈, 한쪽 보조개"}},
@@ -69,8 +69,8 @@
     {"entity_id": "symbol.paper_boat", "layer": "canon", "statement": "오툼은 젖은 종이배를 물 없는 분수에 내려놓는다.", "reveal_after_seq": 3, "plant_episode": "03"},
     {"entity_id": "symbol.paper_boat", "layer": "production", "statement": "버려진 게 아니라 스스로 떠나왔음을 깨닫고, 종이배가 비 오는 인간 세계에서 처음 물에 뜬다.", "reveal_after_seq": null, "payoff_stage": 2},
 
-    {"entity_id": "symbol.lantern", "layer": "canon", "statement": "현은 대낮에도 랜턴을 놓지 못한다. 랜턴 빛이 천국에 없던 그림자를 만든다.", "reveal_after_seq": 4, "plant_episode": "04"},
-    {"entity_id": "symbol.lantern", "layer": "production", "statement": "빛나지 못한 게 아니라 너무 밝아서 어둠만 보였다는 걸 깨닫고 랜턴을 내려놓는다.", "reveal_after_seq": null, "payoff_stage": 2},
+    {"entity_id": "symbol.lantern", "layer": "canon", "statement": "현은 대낮에도 랜턴을 놓지 못한다. 유리 안에 반딧불이 같은 빛 몇 점이 떠다니고, 그 빛이 천국에 없던 그림자를 만든다.", "reveal_after_seq": 4, "plant_episode": "04"},
+    {"entity_id": "symbol.lantern", "layer": "production", "statement": "빛나지 못한 게 아니라 빛을 혼자 쥐고 있어서 둘레의 어둠만 보였다는 걸 깨닫고 랜턴을 연다. 빛 몇 점이 날아가 멤버들 곁에 하나씩 앉는다.", "reveal_after_seq": null, "payoff_stage": 2},
 
     {"entity_id": "symbol.mitten", "layer": "canon", "statement": "히엠은 한쪽 손에만 털장갑을 낀다. 장갑 위의 눈만 녹는다.", "reveal_after_seq": 5, "plant_episode": "05"},
     {"entity_id": "symbol.mitten", "layer": "production", "statement": "인간 세계의 울타리에 잃어버린 장갑 한 짝이 걸려 있다. 누군가 주인을 위해 남겨둔 것, 잊힌 게 아니었다.", "reveal_after_seq": null, "payoff_stage": 3},
