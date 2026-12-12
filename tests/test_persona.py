@@ -330,3 +330,16 @@ def test_otum_profile_is_filled(spec, canon):
     assert any("자러 갈게" in l["when"] for l in m["leaks"])
     profile = json.dumps(m, ensure_ascii=False)
     assert "소매" not in profile and "가을비" not in profile  # 4편 공개 정본은 프로필에 두지 않는다
+
+
+# 안주 평소 프로필(Task 11) ----------------------------------------------------------
+def test_anjo_profile_is_filled(spec, canon):
+    m = spec["members"]["anjo"]
+    s = m["surface"]
+    assert s["likes"] and s["dislikes"] and len(s["topics"]) >= 4
+    card = system_card(canon, spec, "anjo", 6)
+    assert "노트에 적는다" in card and "오늘 고마웠어요" in card
+    assert "틀린 게 될 것 같아서" in m["cover"]
+    assert any("틀려도 괜찮아" in l["when"] for l in m["leaks"])
+    m = {k: v for k, v in m.items() if k != "production_note"}  # 제작 메모는 카드에 들어가지 않는다
+    assert "별 자국" not in json.dumps(m, ensure_ascii=False)
