@@ -12,7 +12,7 @@ from langgraph.graph import END, START, StateGraph
 
 from .canon import Audience
 from .guard import CanonViolation, Guard
-from .llm import Backend
+from .llm import Backend, complete
 
 MAX_REWRITES = 2
 SYSTEM = (
@@ -65,7 +65,7 @@ async def draft_conti(guard: Guard, stages: list[dict], writer: Backend, judge: 
         if state.get("violations"):
             labels = ", ".join(dict.fromkeys(KIND_LABELS[v.kind] for v in state["violations"]))
             prompt += f"\n\n[앞 초안의 위반 종류] {labels}\n처음부터 다시 써 주세요."
-        draft = "".join([chunk async for chunk in writer.stream(SYSTEM, prompt)]).strip()
+        draft = (await complete(writer, SYSTEM, prompt)).strip()
         if not draft:
             raise RuntimeError("모델이 빈 초안을 돌려줬어요")
         return {"draft": draft, "attempts": state.get("attempts", 0) + 1}

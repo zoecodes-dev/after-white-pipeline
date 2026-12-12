@@ -6,7 +6,6 @@
 """
 from __future__ import annotations
 
-import json
 import logging
 import re
 from dataclasses import dataclass
@@ -15,7 +14,7 @@ from uuid import UUID
 from .canon import Canon
 from .embeddings import Embedder
 from .guard import Guard, personal_info_hits, reply_echoes
-from .llm import Backend
+from .llm import Backend, complete, json_object
 from .persona import PLACE_NAMES
 from .world import Claim, apply_claim, resolve_locations
 
@@ -68,7 +67,7 @@ class Recall:
 def parse_extraction(text: str, speaker: str, members, places) -> tuple[str | None, float, list[Claim]] | None:
     """모델 응답 → (비개인 맥락, 중요도, claim). 못 읽으면 None. 모르는 멤버·속성·값은 버린다."""
     try:
-        data = json.loads(text[text.index("{"):text.rindex("}") + 1])  # 코드 울타리는 벗긴다
+        data = json_object(text)
         raw_claims = data["claims"]
     except (ValueError, KeyError):
         return None
@@ -171,7 +170,7 @@ class Memory:
         if reply:
             prompt += f"\n\n[위드 답장: 인용]\n{reply}"
         try:
-            text = "".join([chunk async for chunk in self.backend.stream(system, prompt)])
+            text = await complete(self.backend, system, prompt)
         except Exception as e:  # 추출 실패는 미판정이다. 답장 내용이 섞일 수 있어 종류만 남긴다.
             log.warning("claim 추출 호출 실패: %s", type(e).__name__)
             return None

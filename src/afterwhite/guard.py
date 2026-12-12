@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import re
 from dataclasses import dataclass
@@ -10,7 +9,7 @@ from dataclasses import dataclass
 from .canon import Audience, Canon, excluded_by_limits, fact_key
 from .checks import filtered_hits
 from .embeddings import Embedder
-from .llm import Backend
+from .llm import Backend, complete, json_object
 
 log = logging.getLogger(__name__)
 
@@ -126,8 +125,7 @@ class CanonViolation:
 async def ask_json(judge: Backend, system: str, prompt: str) -> dict:
     """판정 모델의 JSON 답. 호출 실패나 못 읽는 답은 {}(미판정)이다."""
     try:
-        text = "".join([chunk async for chunk in judge.stream(system, prompt)])
-        return json.loads(text[text.index("{"):text.rindex("}") + 1])  # 코드 울타리는 벗긴다
+        return json_object(await complete(judge, system, prompt))
     except Exception as e:  # 글에 위드 답장이 섞일 수 있어 종류만 남긴다
         log.warning("판정 실패: %s", type(e).__name__)
         return {}

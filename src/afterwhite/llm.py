@@ -452,6 +452,16 @@ class GeminiAPIBackend:
             on_usage(Usage(usage.prompt_token_count or 0, out))
 
 
+async def complete(backend: Backend, system: str, prompt: str) -> str:
+    """스트림을 끝까지 모은 전체 답."""
+    return "".join([chunk async for chunk in backend.stream(system, prompt)])
+
+
+def json_object(text: str) -> dict:
+    """모델 답에서 JSON 객체 하나를 읽는다. 코드 울타리는 벗긴다. 못 읽으면 ValueError."""
+    return json.loads(text[text.index("{"):text.rindex("}") + 1])
+
+
 class Meter:
     """백엔드를 감싸 사용량과 생성 원문을 모은다. take()를 부를 때까지의 호출이 한 묶음이다."""
 
