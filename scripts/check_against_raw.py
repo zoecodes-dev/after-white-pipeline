@@ -18,13 +18,16 @@ from afterwhite.examples import Example, load_bank, similarity  # noqa: E402
 
 # ponytail: 반복 검사(0.6)보다 낮게 잡아 비슷한 표현까지 넓게 거른다. 오탐이 많으면 올린다
 OVERLAP_THRESHOLD = 0.5
+# "아" "ㅋㅋ" "괜찮아"처럼 누구나 쓰는 아주 짧은 조각은 베낀 것으로 보지 않는다
+MIN_FRAGMENT = 4
 
 
 def find_overlaps(examples: list[Example], raw_texts: list[str],
                   threshold: float = OVERLAP_THRESHOLD) -> list[tuple[str, float]]:
     out = []
     for e in examples:
-        best = max((similarity(m, r) for m in split_messages(e.text) for r in raw_texts), default=0.0)
+        mine = [m for m in split_messages(e.text) if len(m.strip()) >= MIN_FRAGMENT]
+        best = max((similarity(m, r) for m in mine for r in raw_texts), default=0.0)
         if best >= threshold:
             out.append((e.id, round(best, 2)))
     return out

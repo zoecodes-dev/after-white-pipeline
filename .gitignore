@@ -1,5 +1,7 @@
 .venv/
 runs/
+# 작업 중 초안·검토 파일(커밋하지 않음)
+work/
 __pycache__/
 .pytest_cache/
 *.egg-info/

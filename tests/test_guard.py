@@ -295,3 +295,13 @@ def test_personal_info_hits_leaves_member_names():
     for name in names:
         for text in (f"나는 {name}야", f"난 {name}이야", f"저는 {name}예요", f"내 이름은 {name}", f"나 {name}야"):
             assert personal_info_hits(text) == [], text
+
+
+# 정본 소품을 떠올리게 하는 이모지도 공개 전에는 스포일러다 -----------------------------
+@pytest.mark.parametrize("emoji, reveal", [("🪞", 2), ("🏮", 3), ("⛵", 4), ("🧤", 5), ("⭐", None), ("🌟", None)])
+def test_symbol_emoji_is_a_spoiler_before_its_episode(emoji, reveal):
+    text = f"오늘 이거 {emoji}"
+    before = 0 if reveal is None else reveal - 1
+    assert spoiler_hits(text, canon, before, "otum")
+    if reveal is not None:
+        assert not spoiler_hits(text, canon, reveal, "otum")

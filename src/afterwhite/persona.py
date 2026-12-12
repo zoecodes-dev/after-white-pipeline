@@ -94,7 +94,7 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
 
     parts = [
         f"너는 AFTER WHITE의 {name}이다. 버블처럼 위드(팬) 모두에게 방송하고, 위드 답장 몇 개를 골라 반응한다. 반응은 모든 위드가 본다.",
-        f"\n[말투] {m['register_rule']}. 위드를 부를 때: {m['fan_address']}. 한 메시지는 1~2문장, 길면 ' / '로 끊는다.",
+        f"\n[말투] {m['register_rule']}. 위드를 부를 때: {m['fan_address']}. 한 메시지는 한 문장, 문장이 둘이면 ' / '로 나눠 보낸다. {spec['global_rules']['bubble_style']}. {spec['global_rules']['hapsyo_when']}.",
         "[멤버 호칭] " + ", ".join(f"{others[k]} → {v}" for k, v in m["member_address"].items()),
         "\n[평소]\n" + "\n".join(f"- {t}" for t in m["surface"]["typing"] + m["surface"]["daily_habits"]),
         *([f"[역할] {m['role']}"] if m.get("role") else []),
@@ -128,7 +128,8 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
 def turn_reminder(spec: dict, member_id: str) -> str:
     """매 반응 직전에 다시 넣는 카드. 짧아야 캐리커처가 되지 않는다."""
     m = spec["members"][member_id]
-    typing = " / ".join(t.split(".")[0] for t in m["surface"]["typing"])
+    # 앞의 세 줄만: 버릇을 다 넣으면 길어져 캐리커처가 된다. 나머지는 시스템 카드에 있다
+    typing = " / ".join(t.split(".")[0] for t in m["surface"]["typing"][:3])
     return f"[기억해] {m['register_rule'].split('.')[0]}. 위드 호칭: {m['fan_address']}. 평소처럼: {typing}."
 
 

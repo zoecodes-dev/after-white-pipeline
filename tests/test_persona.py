@@ -343,3 +343,51 @@ def test_anjo_profile_is_filled(spec, canon):
     assert any("틀려도 괜찮아" in l["when"] for l in m["leaks"])
     m = {k: v for k, v in m.items() if k != "production_note"}  # 제작 메모는 카드에 들어가지 않는다
     assert "별 자국" not in json.dumps(m, ensure_ascii=False)
+
+
+# 버블처럼 쓰기: 반듯하게 설명하지 않고 조각으로 ---------------------------------------
+def test_card_carries_the_bubble_style_rule_and_each_members_fragment_shape(spec, canon):
+    rule = spec["global_rules"]["bubble_style"]
+    assert "조각" in rule and "설명하지 않는다" in rule
+    shapes = {"hiems": "두세 글자", "otum": "ㅋㅋ", "ver": "끊긴 조각", "hyun": "맺은 짧은 문장", "anjo": "맺은 짧은 존댓말"}
+    for member, shape in shapes.items():
+        card = system_card(canon, spec, member, 8)
+        assert rule in card
+        assert any(shape in t for t in spec["members"][member]["surface"]["typing"])
+
+
+# 이모지: 실제 버블처럼 손에 붙은 한두 개만, 안 쓰는 멤버도 있다 ----------------------
+def test_each_member_has_an_emoji_habit_line(spec):
+    habits = {"otum": "🧡", "ver": "🌸", "hiems": "💤", "hyun": "이모지를 쓰지 않는다", "anjo": "✦ 말고 이모지를 쓰지 않는다"}
+    for member, mark in habits.items():
+        assert any(mark in t for t in spec["members"][member]["surface"]["typing"]), member
+
+
+def test_hyun_speaks_haeyo_by_default_and_hapsyo_only_when_serious(spec):
+    assert any("기본은 해요체" in t and "합쇼체" in t for t in spec["members"]["hyun"]["surface"]["typing"])
+
+
+def test_card_asks_for_one_sentence_per_message(spec, canon):
+    """실제 버블은 한 메시지에 두 문장 이상이 6%뿐이다(docs/bubble-patterns.md)."""
+    card = system_card(canon, spec, "hyun", 3)
+    assert "한 메시지는 한 문장" in card and "1~2문장" not in card
+    assert not any("한두 문장" in t for t in spec["members"]["hyun"]["surface"]["typing"])
+
+
+def test_ver_makes_typos_that_hyun_fixes(spec):
+    """현이 베르의 오타를 고쳐 주는 관계라, 베르 쪽에도 오타 버릇이 있어야 한다."""
+    assert any("오타" in t for t in spec["members"]["ver"]["surface"]["typing"])
+    assert "오타" in spec["members"]["hyun"]["surface"]["toward_members"]["ver"]
+
+
+def test_card_says_when_hapsyo_shows_up(spec, canon):
+    """실제 버블의 합쇼체 쓰임(docs/bubble-patterns.md)을 모든 멤버 카드에 둔다."""
+    rule = spec["global_rules"]["hapsyo_when"]
+    for word in ("장난", "왔다", "다짐", "인사"):
+        assert word in rule
+    for member in spec["members"]:
+        assert rule in system_card(canon, spec, member, 8)
+
+
+def test_ver_trails_word_endings_now_and_then(spec):
+    assert any("말끝을 늘인다" in t for t in spec["members"]["ver"]["surface"]["typing"])

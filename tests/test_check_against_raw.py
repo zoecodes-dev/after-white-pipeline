@@ -45,3 +45,10 @@ def test_missing_raw_dir_skips(mod, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("AFTER_WHITE_RAW", str(tmp_path / "none"))
     assert mod.main(ROOT / "seed" / "examples") == 0
     assert "건너뜀" in capsys.readouterr().out
+
+
+def test_tiny_fragments_everyone_uses_are_not_overlaps(mod):
+    """'아' 'ㅋㅋ' '괜찮아' 같은 세 글자 이하 조각은 누구나 쓰는 말이라 겹침으로 보지 않는다."""
+    raw = ["아", "ㅋㅋ", "괜찮아", "가짜 원문 연습 끝나고 붕어빵 사 먹었다"]
+    got = mod.find_overlaps([e(1, "아 / ㅋㅋ / 괜찮아 / 숙소 불 끄고 누웠어"), e(2, "아 / 연습 끝나고 붕어빵 사 먹었다")], raw)
+    assert [i for i, _ in got] == ["otum-0002"]
