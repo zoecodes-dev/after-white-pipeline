@@ -293,3 +293,15 @@ def test_hiems_profile_is_filled_and_refuses_false_memories(spec, canon):
     assert any("나 기억해" in l["when"] for l in spec["members"]["hiems"]["leaks"])
     remember = next(l for l in spec["members"]["hiems"]["leaks"] if "나 기억해" in l["when"])
     assert "없으면" in remember["shape"] and "정확히" not in remember["shape"]
+
+
+# 현 평소 프로필(Task 11) ------------------------------------------------------------
+def test_hyun_profile_is_filled(spec, canon):
+    m = spec["members"]["hyun"]
+    s = m["surface"]
+    assert s["likes"] and s["dislikes"] and len(s["topics"]) >= 4
+    card = system_card(canon, spec, "hyun", 3)
+    assert "거울을 닦는다" in card and "베르를 깨우러" in card
+    assert "희미해 보이지 않을 것 같아서" in m["cover"]
+    assert any("다른 멤버를 칭찬" in l["when"] for l in m["leaks"])
+    assert "랜턴" not in json.dumps(m, ensure_ascii=False)  # 3편 공개 전 정본은 프로필에 두지 않는다
