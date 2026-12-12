@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 
 from .canon import Canon, speakable_facts
+from .examples import MEMBERS
 from .world import resolve_locations
 
 EMOTION_LABELS = {"praised": "칭찬받을 때", "fan_struggling": "위드가 힘들 때", "fear_touched": "두려움을 건드렸을 때"}
@@ -27,7 +28,7 @@ def load_spec(path: str | Path) -> dict:
 def validate_spec(spec: dict) -> None:
     problems = []
     members = spec["members"]
-    if set(members) != {"ver", "otum", "hyun", "hiems", "anjo"}:
+    if set(members) != MEMBERS:
         problems.append("멤버 다섯 명이 아님")
     for mid, m in members.items():
         surface = m.get("surface", {})

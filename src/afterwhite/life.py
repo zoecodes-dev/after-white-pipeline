@@ -81,7 +81,8 @@ def plan_day(events: list[dict], world: "WorldState", day: date, published_seq: 
             return False
         return all(world.members[p].location == e["place"] for p in e["participants"])
 
-    chosen = rng.sample([e for e in events if ok(e)], k=min(n, sum(ok(e) for e in events)))
+    eligible = [e for e in events if ok(e)]
+    chosen = rng.sample(eligible, k=min(n, len(eligible)))
     return [MemberEvent(event_id=e["id"], summary=e["summary"], participants=list(e["participants"]),
                         perspectives=dict(e.get("perspectives", {})), reveal_after_seq=e.get("reveal_after_seq", 0))
             for e in chosen]

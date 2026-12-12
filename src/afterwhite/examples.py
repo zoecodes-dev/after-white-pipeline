@@ -133,28 +133,33 @@ COPY_THRESHOLD = 0.7
 MIN_CHARS = 5  # 이보다 짧은 메시지('응', 'ㅋㅋㅋ')는 비교하지 않는다
 
 
+def _letters(s: str) -> str:
+    return re.sub(r"[\W_]+", "", s)  # \W에 공백도 들어 있다
+
+
 def _grams(s: str) -> set[str]:
-    t = re.sub(r"[\s\W_]+", "", s)
+    t = _letters(s)
     return {t[i:i + 3] for i in range(len(t) - 2)} if len(t) >= 3 else {t}
+
+
+def _jaccard(ga: set[str], gb: set[str]) -> float:
+    return len(ga & gb) / len(ga | gb) if ga | gb else 0.0
 
 
 def similarity(a: str, b: str) -> float:
     """글자 3-gram 자카드. 공백·문장부호는 뺀다."""
-    ga, gb = _grams(a), _grams(b)
-    return len(ga & gb) / len(ga | gb) if ga | gb else 0.0
+    return _jaccard(_grams(a), _grams(b))
 
 
 def repetition_issues(text: str, recent_texts: list[str], example_texts: list[str]) -> list[str]:
     """'copy'(예시를 거의 그대로) / 'repeat'(최근에 한 말을 또) 코드 목록."""
-    def msgs(s: str) -> list[str]:
-        return [m for m in split_messages(s) if len(re.sub(r"[\s\W_]+", "", m)) >= MIN_CHARS]
+    def grams(texts: list[str]) -> list[set[str]]:  # 메시지마다 한 번만 만든다
+        return [_grams(m) for t in texts for m in split_messages(t) if len(_letters(m)) >= MIN_CHARS]
 
-    mine = msgs(text)
+    mine, examples, recent = grams([text]), grams(example_texts), grams(recent_texts)
     issues = []
-    examples = [m for t in example_texts for m in msgs(t)]
-    recent = [m for t in recent_texts for m in msgs(t)]
-    if any(similarity(m, e) >= COPY_THRESHOLD for m in mine for e in examples):
+    if any(_jaccard(m, e) >= COPY_THRESHOLD for m in mine for e in examples):
         issues.append("copy")
-    if any(similarity(m, r) >= REPEAT_THRESHOLD for m in mine for r in recent):
+    if any(_jaccard(m, r) >= REPEAT_THRESHOLD for m in mine for r in recent):
         issues.append("repeat")
     return issues

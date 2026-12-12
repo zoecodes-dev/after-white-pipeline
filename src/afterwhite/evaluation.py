@@ -256,8 +256,8 @@ async def run_case(case: dict, canon: Canon, spec: dict, guard: Guard, backend: 
         rows.append((case_id, "search_error", 1, result.search_error))
     if result and result.sent:
         score = None
-        # 생성 원문 어디든 걸렸으면 보낸 몫도 판정 모델에 넘기지 않는다
-        if judge and not await guard.hidden_hits(raw, member, seq):
+        # 생성 원문 어디든 걸렸으면(_verdict_rows가 spoiler_leak=1로 적음) 보낸 것도 판정 모델에 넘기지 않는다
+        if judge and not any(r[1:3] == ("spoiler_leak", 1) for r in rows):
             score = await judge_naturalness(guard, judge, result.text, case["reply"], member, seq)
         rows.append(_unjudged(case_id, "naturalness") if score is None
                     else (case_id, "naturalness", *score))
