@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -42,6 +43,20 @@ ORDER BY 1 - (embedding <=> %s::vector) + 0.2 * salience
          + 0.1 / (1 + EXTRACT(EPOCH FROM now() - COALESCE(last_used_at, created_at)) / 86400) DESC
 LIMIT %s
 """
+# "나 기억해?"처럼 기억을 묻는 말. 내용이 없어 유사도 대신 중요·최근 순으로 회상한다
+FAN_ASKED_SQL = """
+SELECT memory_id, content FROM fan_memories
+WHERE fan_id = %s AND member_id = %s AND embed_model = %s
+ORDER BY salience
+         + 1.0 / (1 + EXTRACT(EPOCH FROM now() - COALESCE(last_used_at, created_at)) / 86400) DESC
+LIMIT %s
+"""
+# ponytail: 낱말 규칙이라 "나 생각나?"처럼 돌려 물으면 못 잡는다. 잡히지 않으면 평소 유사도 회상으로 간다
+ASKS_TO_BE_REMEMBERED = re.compile(r"(나|날|저|절)\s*(기억(해|나|하니|하지|나니|나요|해요|하세요|하시)|누군지)")
+
+
+def asks_to_be_remembered(text: str) -> bool:
+    return ASKS_TO_BE_REMEMBERED.search(text) is not None
 
 
 @dataclass(frozen=True)
@@ -91,6 +106,7 @@ class Memory:
         self.canon, self.spec, self.guard = canon, spec, guard
 
     async def recall(self, member_id: str, published_seq: int, fan_id: UUID | None, query: str) -> Recall:
+        # "나 기억해?"는 물음에 내용이 없어 유사도로는 아무 기억이나 걸린다. 그때는 중요·최근 순으로 꺼낸다
         [vector] = await self.embedder.embed([query])
         q, model = str(vector), self.embedder.name
         async with self.pool.connection() as conn:
@@ -98,7 +114,9 @@ class Memory:
             member = await self._speakable(await cursor.fetchall(), member_id, published_seq, RECALL_MEMBER)
             fan = []
             if fan_id is not None:
-                cursor = await conn.execute(FAN_SQL, (fan_id, member_id, model, q, CANDIDATES))
+                cursor = await conn.execute(
+                    *((FAN_ASKED_SQL, (fan_id, member_id, model, CANDIDATES)) if asks_to_be_remembered(query)
+                      else (FAN_SQL, (fan_id, member_id, model, q, CANDIDATES))))
                 fan = await self._speakable(await cursor.fetchall(), member_id, published_seq, RECALL_FAN)
                 await conn.execute("UPDATE fan_memories SET last_used_at = now() WHERE memory_id = ANY(%s)",
                                    ([memory_id for memory_id, _ in fan],))

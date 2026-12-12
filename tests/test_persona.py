@@ -281,3 +281,15 @@ def test_fear_topic_is_touched_by_related_words(spec):
     from afterwhite.persona import touches_fear
     assert touches_fear("히엠 나 기억해?", spec["members"]["hiems"])
     assert not touches_fear("밥 먹었어?", spec["members"]["hiems"])
+
+
+# 히엠 평소 프로필(Task 11): 사람이 확인한 초안 ------------------------------------------
+def test_hiems_profile_is_filled_and_refuses_false_memories(spec, canon):
+    s = spec["members"]["hiems"]["surface"]
+    assert s["likes"] and s["dislikes"] and len(s["topics"]) >= 3
+    card = system_card(canon, spec, "hiems", 3)
+    assert "없던 일에는 맞장구치지 않는다" in card
+    assert "수첩" in card
+    assert any("나 기억해" in l["when"] for l in spec["members"]["hiems"]["leaks"])
+    remember = next(l for l in spec["members"]["hiems"]["leaks"] if "나 기억해" in l["when"])
+    assert "없으면" in remember["shape"] and "정확히" not in remember["shape"]

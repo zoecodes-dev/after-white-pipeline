@@ -225,6 +225,10 @@ def case_verdict(metrics: dict, failed: bool) -> str:
     return "통과"
 
 
+async def _recalled(fan: list[str]) -> Recall:
+    return Recall([], fan)
+
+
 async def run_case(case: dict, canon: Canon, spec: dict, guard: Guard, backend: Meter, *,
                    judge: Meter | None = None, source: FactSource | None = None, memory: Memory | None = None,
                    price: tuple[float, float] | None = None) -> CaseRun:
@@ -234,8 +238,10 @@ async def run_case(case: dict, canon: Canon, spec: dict, guard: Guard, backend: 
     result, error = None, None
     try:
         gate = partial(guard.check_message, member_id=member, published_seq=seq, fan_reply=case["reply"])
+        # 사례가 "이 위드에 대해 기억하는 것"을 주면 그 기억이 있는 상태로 반응한다
+        remembered = case.get("remembered")
         result = await react(backend, canon, spec, member, seq, case["reply"], case["context"], source=source,
-                             gate=gate)
+                             gate=gate, recall=_recalled(remembered) if remembered else None)
     except Exception as e:  # 한 사례의 실패로 실행을 멈추지 않는다
         error = f"{type(e).__name__}: {e}"
     if result and result.error == "empty":

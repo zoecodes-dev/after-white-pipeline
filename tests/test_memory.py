@@ -291,3 +291,26 @@ def test_extraction_prompt_never_contains_hidden_content(memory_db):
                 assert not any(f.statement in system + prompt for f in canon.hidden_from_fans(seq))
 
     use(memory_db, body, backend=backend)
+
+
+# "나 기억해?": 내용이 없는 물음이라 유사도 대신 중요하고 최근인 기억을 꺼낸다 -------------
+@pytest.mark.parametrize("text, asks", [
+    ("오랜만이야, 나 기억해?", True),
+    ("히엠 나 기억나?", True),
+    ("나 누군지 알아?", True),
+    ("기억해 줄 거지?", False),
+    ("오늘 시험 봤어", False),
+])
+def test_asks_to_be_remembered(text, asks):
+    from afterwhite.memory import asks_to_be_remembered
+    assert asks_to_be_remembered(text) is asks
+
+
+def test_asking_to_be_remembered_recalls_important_and_recent_not_similar(memory_db):
+    ask = "오랜만이야, 나 기억해?"
+    add_fan_memory(memory_db, FAN, ask, salience=0.0, used_days_ago=60)  # 물음과 똑같지만 사소하고 오래됨
+    add_fan_memory(memory_db, FAN, "시험 기간이라 힘들다고 함", salience=0.9)
+    add_fan_memory(memory_db, FAN, "강아지 이름을 지음", salience=0.8)
+    add_fan_memory(memory_db, FAN, "산책 좋아함", salience=0.7)
+    assert recall(memory_db, query=ask).fan == ["시험 기간이라 힘들다고 함", "강아지 이름을 지음", "산책 좋아함"]
+    assert recall(memory_db, query=ask, fan=OTHER_FAN).fan == []

@@ -195,7 +195,7 @@ def test_cli_uses_subscription_login_not_bare():
 
 def test_eval_cases_cover_every_member():
     cases = json.loads((ROOT / "seed" / "eval_love.json").read_text(encoding="utf-8"))["cases"]
-    assert len(cases) == 10
+    assert len(cases) == 12  # 기획서 표 10개 + "나 기억해?" 2개
     assert {c["member"] for c in cases} == set(spec["members"])
 
 
@@ -675,3 +675,16 @@ def test_station_opens_the_focus_member_after_their_episode():
     station = _station(backend, _Store(), clock=lambda: NIGHT, rng=_Roll(0.0), published_at=NIGHT.date())
     run(station.handle_batch("hanbi", [_reply(1, "hanbi", "밥 먹었어?")]))
     assert OPEN in backend.calls[0][1]
+
+
+# "나 기억해?"인데 이 위드 기억이 없으면, 없다고 알려 지어내지 않게 한다 -----------------
+NO_MEMORY = "이 위드에 대한 기억이 없다"
+
+
+def test_prompt_says_there_is_no_memory_when_asked_and_empty():
+    from afterwhite.memory import Recall
+    ask = "오랜만이야, 나 기억해?"
+    assert NO_MEMORY in broadcast.build_prompt(ask, spec, "hiems", Recall([], []))
+    assert NO_MEMORY in broadcast.build_prompt(ask, spec, "hiems", None)
+    assert NO_MEMORY not in broadcast.build_prompt(ask, spec, "hiems", Recall([], ["시험 기간"]))
+    assert NO_MEMORY not in broadcast.build_prompt("뭐 해?", spec, "hiems", Recall([], []))

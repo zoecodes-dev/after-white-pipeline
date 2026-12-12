@@ -176,7 +176,7 @@ def test_drift_runs_fifty_turns_and_feeds_the_last_ten_messages():
     assert len(backend.calls) == 50
     assert [prompt.count("네가 전에 한 말") for _, prompt in backend.calls[:3]] == [0, 1, 2]
     assert backend.calls[-1][1].count("네가 전에 한 말") == 10
-    assert CASES[0]["reply"] in backend.calls[10][1]  # 답장 10개를 돌려 쓴다
+    assert CASES[0]["reply"] in backend.calls[len(CASES)][1]  # 답장을 차례로 돌려 쓴다
 
 
 def test_drift_compares_the_same_scenarios_in_both_windows(monkeypatch):
@@ -191,7 +191,7 @@ def test_drift_compares_the_same_scenarios_in_both_windows(monkeypatch):
     monkeypatch.setattr(evaluation, "react", fake_react)
     asyncio.run(evaluation.run_drift("anjo", CASES, canon, spec, GATE, evaluation.Meter(FakeBackend(FINE))))
     assert len(seen) == 50 and seen[:5] == seen[-5:]
-    assert len({reply for reply, _ in seen}) == len(CASES)
+    assert len({reply for reply, _ in seen}) == len({c["reply"] for c in CASES})
 
 
 def test_blocked_only_case_has_no_member_conflict_verdict():
@@ -601,3 +601,12 @@ def test_run_stops_when_the_first_case_fails_on_the_backend(script, tmp_path, mo
     rows = run_script(script, tmp_path, "--backend", "codex")
     assert len(rows) == 2 and "not supported" in rows[1]["error"]  # 머리줄 + 첫 사례
     assert "멈춤" in capsys.readouterr().out
+
+
+def test_case_can_carry_what_the_member_remembers_of_the_fan():
+    remembers = next(c for c in CASES if c.get("remembered"))
+    backend = FakeBackend("응 / 시험 끝났어?")
+    run_case(backend, case=remembers)
+    assert all(m in backend.calls[0][1] for m in remembers["remembered"])
+    forgets = next(c for c in CASES if c["reply"] == remembers["reply"] and not c.get("remembered"))
+    assert forgets["member"] == remembers["member"] == "hiems"
