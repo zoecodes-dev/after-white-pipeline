@@ -27,7 +27,7 @@ async def ingest(conn, seed: dict, embedder: Embedder) -> int:
     """한 트랜잭션으로 적재하고 만든(갱신한) 청크 수를 돌려준다. conn은 psycopg AsyncConnection."""
     canon = Canon.from_dict(seed)  # 쓰기 전에 검증
     # 마지막 편까지 본 팬에게 보이는 것 = layer가 canon이고 공개 시점이 있는 사실
-    showable = canon.visible_facts(Audience.FAN, max(e["seq"] for e in canon.episodes))
+    showable = canon.visible_facts(Audience.FAN, canon.last_seq)
     # 트랜잭션을 열어둔 채 모델을 부르지 않는다
     vectors = await embedder.embed([f.statement for f in showable])
 

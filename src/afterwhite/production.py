@@ -42,7 +42,7 @@ async def _draft_prompt(guard: Guard, stages: list[dict], member_id: str | None)
     canon, members = guard.canon, guard.spec["members"]
     if member_id is not None and member_id not in members:
         raise ValueError(f"알 수 없는 멤버: {member_id}")
-    last = max(e["seq"] for e in canon.episodes)
+    last = canon.last_seq
     facts = [f"- {f.statement}" for f in canon.visible_facts(Audience.FAN, last)
              if not await guard.hidden_hits(f.statement, None, last)]
     names = {s["stage_no"]: s["name"] for s in stages}

@@ -201,7 +201,7 @@ class Guard:
     async def canon_violations(self, text: str, *, member_id: str | None, published_seq: int | None,
                                judge: Backend) -> list[CanonViolation]:
         """숨은 내용은 코드로, 모순은 판정 모델로 본다. 둘 다 None이면 콘티 모드(마지막 편 기준)."""
-        seq = max(e["seq"] for e in self.canon.episodes) if published_seq is None else published_seq
+        seq = self.canon.last_seq if published_seq is None else published_seq
         hits = await self.hidden_hits(text, member_id, seq)
         if hits:  # 걸린 글은 어떤 모델에도 보내지 않는다
             return [CanonViolation("hidden", ", ".join(hits))]

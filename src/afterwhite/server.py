@@ -85,7 +85,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
     missing = [name for name in keys if not env.get(name)]
     if missing:
         raise ValueError(f"API 키가 필요함: {', '.join(missing)}")
-    last = max(e["seq"] for e in Canon.load(SEED / "canon.json").episodes)
+    last = Canon.load(SEED / "canon.json").last_seq
     seq = int(env["PUBLISHED_SEQ"])
     if not 0 <= seq <= last:
         raise ValueError(f"PUBLISHED_SEQ는 0~{last}")

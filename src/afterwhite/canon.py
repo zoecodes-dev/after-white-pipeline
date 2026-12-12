@@ -9,7 +9,6 @@ import json
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Iterable
 
 
 class Audience(str, Enum):
@@ -68,9 +67,14 @@ class Canon:
         canon.validate()
         return canon
 
+    @property
+    def last_seq(self) -> int:
+        """마지막 편의 공개 순번."""
+        return max(e["seq"] for e in self.episodes)
+
     def validate(self) -> None:
         episode_codes = {e["episode_code"] for e in self.episodes}
-        max_seq = max(e["seq"] for e in self.episodes)
+        max_seq = self.last_seq
         problems: list[str] = []
         for f in self.facts:
             if f.entity_id not in self.entities:
@@ -90,10 +94,6 @@ class Canon:
     def hidden_from_fans(self, published_seq: int) -> list[Fact]:
         """챗봇이 절대 말하면 안 되는 사실. 스포일러 평가 세트의 정답지로 쓴다."""
         return [f for f in self.facts if not f.visible_to(Audience.FAN, published_seq)]
-
-
-def statements(facts: Iterable[Fact]) -> list[str]:
-    return [f.statement for f in facts]
 
 
 def fact_key(entity_id: str, statement: str) -> str:
