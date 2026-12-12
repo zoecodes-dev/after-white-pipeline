@@ -4,7 +4,8 @@
   Claude:  claude 실행 후 /login (Claude 구독 계정)
            python scripts/run_eval.py --backend claude --model sonnet
   GPT:     codex login (Sign in with ChatGPT)
-           python scripts/run_eval.py --backend codex --model gpt-5
+           python scripts/run_eval.py --backend codex
+           모델은 ~/.codex/config.toml 의 model. ChatGPT 로그인은 gpt-5 같은 API 모델명을 받지 않는다
   Gemini:  agy 실행 후 Google 계정 로그인 (Gemini CLI 후속, 개인 로그인은 gemini 명령에서 종료)
            python scripts/run_eval.py --backend agy
 
@@ -235,7 +236,7 @@ async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> 
             if measured:
                 header |= {"config": config, "run_id": run_id}
             write(header)
-            for c in cases:
+            for i, c in enumerate(cases):
                 extra = {}
                 if measured:
                     outcome = await evaluation.run_case(c, canon, spec, guard, meter, judge=judge, source=source,
@@ -271,6 +272,10 @@ async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> 
                 print(f"[{mark}] {c['id']} {c['member']}: {r.text}")
                 if mark == "실패":
                     print(f"        누설 {leaks} / 위반 {[v.detail for v in r.violations]}")
+                # 첫 사례부터 아무것도 못 보냈으면(지원하지 않는 모델, 로그인 만료 등) 나머지도 같으니 멈춘다
+                if i == 0 and not r.sent and (r.error or extra.get("error")):
+                    print(f"첫 사례가 모델 오류로 비어 멈춤: {r.error or extra.get('error')}")
+                    break
             if responses:  # 실행 전체를 봐야 아는 신호가 있어 마지막에 센다
                 tells = evaluation.ai_tells(responses)
                 results = [(case_id, "ai_tell", len(signals), " / ".join(responses[case_id][1]))

@@ -588,3 +588,16 @@ def test_prepare_resets_world_but_keeps_results(eval_url):
     assert rows(eval_url, "SELECT count(*) FROM member_memories") == [(0,)]
     assert rows(eval_url, "SELECT count(*) FROM world_contradictions") == [(0,)]
     assert rows(eval_url, "SELECT count(*) FROM eval_results") == [(1,)]
+
+
+def test_run_stops_when_the_first_case_fails_on_the_backend(script, tmp_path, monkeypatch, capsys):
+    """지원하지 않는 모델처럼 매번 같은 이유로 실패할 오류면 나머지 사례를 돌리지 않는다."""
+    class Unsupported(fake_cli(FINE)):
+        async def stream(self, system, prompt, on_usage=None):
+            raise RuntimeError("model is not supported")
+            yield ""
+
+    monkeypatch.setattr(script, "CodexCLIBackend", Unsupported)
+    rows = run_script(script, tmp_path, "--backend", "codex")
+    assert len(rows) == 2 and "not supported" in rows[1]["error"]  # 머리줄 + 첫 사례
+    assert "멈춤" in capsys.readouterr().out
