@@ -56,6 +56,12 @@ def register_of(message: str) -> str:
     return "neutral"
 
 
+def filtered_hits(text: str, rules: dict) -> list[str]:
+    """버블 앱은 띄어쓰기를 빼고 금지어를 거른다. "안 자지"처럼 우연히 붙는 말도 막힌다."""
+    flat = re.sub(r"[\s/]", "", text)
+    return [w for w in rules.get("filtered_words", []) if w in flat]
+
+
 def check(member_id: str, text: str, spec: dict, context: dict | None = None) -> list[Violation]:
     ctx = context or {}
     member = spec["members"][member_id]
@@ -71,6 +77,8 @@ def check(member_id: str, text: str, spec: dict, context: dict | None = None) ->
     for phrase in rules["assistant_phrases_banned"]:
         if phrase in text:
             v("assistant_voice", f"어시스턴트 말투: {phrase}")
+    for word in filtered_hits(text, rules):
+        v("filtered_word", f"금지어로 걸림: {word}")
     if rules.get("no_markdown") and MARKDOWN.search(text):
         v("markdown", "문서 형식 사용")
     if ctx.get("reacting"):

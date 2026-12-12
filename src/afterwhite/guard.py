@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 
 from .canon import Audience, Canon, excluded_by_limits, fact_key
+from .checks import filtered_hits
 from .embeddings import Embedder
 from .llm import Backend
 
@@ -177,6 +178,8 @@ class Guard:
             return hits
         if SECRET_HINT.search(message):
             return ["secret_hint"]
+        if filtered_hits(message, self.spec["global_rules"]):
+            return ["filtered_word"]
         if reply_echoes(message, fan_reply or ""):
             return ["personal_info"]
         if self.checker is None:

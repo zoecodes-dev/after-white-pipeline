@@ -325,7 +325,7 @@ def test_otum_profile_is_filled(spec, canon):
     s = m["surface"]
     assert s["likes"] and s["dislikes"] and len(s["topics"]) >= 4
     card = system_card(canon, spec, "otum", 4)
-    assert "안주 몫" in card and "창가" in card
+    assert "안주 거" in card and "창가" in card
     assert "다시 와 줄 것 같아서" in m["cover"]
     assert any("자러 갈게" in l["when"] for l in m["leaks"])
     profile = json.dumps(m, ensure_ascii=False)
@@ -391,3 +391,16 @@ def test_card_says_when_hapsyo_shows_up(spec, canon):
 
 def test_ver_trails_word_endings_now_and_then(spec):
     assert any("말끝을 늘인다" in t for t in spec["members"]["ver"]["surface"]["typing"])
+
+
+# 버블 금지어: 띄어쓰기를 빼고 걸리는 말도 막힌다("안 자지") ---------------------------
+@pytest.mark.parametrize("text, hit", [
+    ("위드는? / 안 자지", True),
+    ("그거 보 지 마", True),
+    ("위드는? / 안 자?", False),
+    ("다들 자지 않고 기다렸어", True),
+    ("오늘 연습 보지 말고 쉬어", True),
+    ("보러 와 줘서 고마워", False),
+])
+def test_filtered_words_are_caught_even_across_spaces(spec, text, hit):
+    assert any(v.code == "filtered_word" for v in check("hiems", text, spec)) is hit

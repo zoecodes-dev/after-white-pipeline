@@ -21,7 +21,7 @@ from datetime import date, datetime
 from typing import AsyncIterator, Awaitable, Callable, Sequence
 
 from .canon import Canon
-from .checks import Violation, check
+from .checks import Violation, check, filtered_hits
 from .guard import Guard, spoiler_hits
 from .examples import Example, Situation, repetition_issues, select_examples
 from .life import KST, current_band, open_members, time_label
@@ -143,7 +143,8 @@ async def react(backend: Backend, canon: Canon, spec: dict, member_id: str, publ
     t0 = time.perf_counter()  # 지연에는 검색과 회상 시간도 들어간다
 
     async def keywords_only(message: str) -> list[str]:
-        return spoiler_hits(message, canon, published_seq, member_id)
+        return spoiler_hits(message, canon, published_seq, member_id) + (
+            ["filtered_word"] if filtered_hits(message, spec["global_rules"]) else [])
 
     gate = gate or keywords_only
 

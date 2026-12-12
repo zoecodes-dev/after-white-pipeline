@@ -305,3 +305,18 @@ def test_symbol_emoji_is_a_spoiler_before_its_episode(emoji, reveal):
     assert spoiler_hits(text, canon, before, "otum")
     if reveal is not None:
         assert not spoiler_hits(text, canon, reveal, "otum")
+
+
+# 금지어는 보내기 전에 막는다(보낸 뒤 기록만 하면 위드에게 이미 나간다) ---------------------
+def test_gate_blocks_filtered_words_before_sending_and_skips_the_checker():
+    judge = FakeBackend('{"block": false}')
+    got = asyncio.run(Guard(canon, spec, checker=judge).check_message("위드는? / 안 자지", "hiems", 0, None))
+    assert got == ["filtered_word"]
+    assert judge.calls == []  # 걸린 글은 검사 모델에 보내지 않는다
+    assert asyncio.run(GATE.check_message("위드는? / 안 자?", "hiems", 0, None)) == []
+
+
+def test_default_gate_without_guard_also_blocks_filtered_words():
+    from afterwhite.llm import FakeBackend as FB
+    result = asyncio.run(broadcast.react(FB("안 자지 / 진짜"), canon, spec, "hiems", 0, "뭐 해?"))
+    assert all("자지" not in m.text.replace(" ", "") for m in result.sent)
