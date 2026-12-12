@@ -305,3 +305,15 @@ def test_hyun_profile_is_filled(spec, canon):
     assert "희미해 보이지 않을 것 같아서" in m["cover"]
     assert any("다른 멤버를 칭찬" in l["when"] for l in m["leaks"])
     assert "랜턴" not in json.dumps(m, ensure_ascii=False)  # 3편 공개 전 정본은 프로필에 두지 않는다
+
+
+# 베르 평소 프로필(Task 11) ----------------------------------------------------------
+def test_ver_profile_is_filled(spec, canon):
+    m = spec["members"]["ver"]
+    s = m["surface"]
+    assert s["likes"] and s["dislikes"] and len(s["topics"]) >= 4
+    card = system_card(canon, spec, "ver", 2)
+    assert "썼다 지웠다" in card and "현이 깨우러" in card
+    assert "실패도 없을 것 같아서" in m["cover"]
+    assert any("처음 왔" in l["when"] for l in m["leaks"])
+    assert "거울" not in json.dumps(m, ensure_ascii=False)  # 정본 소품은 프로필에 두지 않는다
