@@ -21,6 +21,7 @@ import asyncio
 import json
 import os
 import shutil
+import tempfile
 from contextlib import aclosing
 from dataclasses import dataclass
 from typing import AsyncIterator, Callable, Protocol, TextIO
@@ -84,7 +85,23 @@ async def _run_cli(args: list[str], env: dict, timeout: float, cwd: str | None =
             stderr_task.cancel()
 
 
-class ClaudeCLIBackend:
+class _CLIBase:
+    """구독 로그인 CLI 백엔드의 공통 부분. 본인 테스트 전용."""
+
+    binary: str
+    timeout: float
+
+    def __init__(self, model: str | None = None, timeout: float | None = None, binary: str | None = None,
+                 raw_log: TextIO | None = None):
+        self.model, self.raw_log = model, raw_log
+        self.timeout = self.timeout if timeout is None else timeout
+        self.binary = binary or self.binary
+
+    def available(self) -> bool:
+        return shutil.which(self.binary) is not None
+
+
+class ClaudeCLIBackend(_CLIBase):
     """`claude -p --output-format stream-json --include-partial-messages`.
 
     - `--bare`는 쓰지 않는다. bare 모드는 구독 로그인을 쓰지 않고 API 키를 요구한다.
@@ -95,15 +112,7 @@ class ClaudeCLIBackend:
 
     name = "claude-cli"
 
-    def __init__(self, model: str | None = None, timeout: float = 120.0, binary: str = "claude",
-                 raw_log: TextIO | None = None):
-        self.model = model
-        self.timeout = timeout
-        self.binary = binary
-        self.raw_log = raw_log
-
-    def available(self) -> bool:
-        return shutil.which(self.binary) is not None
+    binary, timeout = "claude", 120.0
 
     def _args(self, system: str, prompt: str) -> list[str]:
         args = [
@@ -154,7 +163,7 @@ def parse_stream_json_line(line: str) -> tuple[str, bool, str | None]:
     return "", False, None
 
 
-class CodexCLIBackend:
+class CodexCLIBackend(_CLIBase):
     """`codex exec --json` (ChatGPT 로그인).
 
     - Codex에는 시스템 프롬프트 옵션이 없어서 시스템 카드를 프롬프트 앞에 붙인다.
@@ -166,15 +175,7 @@ class CodexCLIBackend:
 
     name = "codex-cli"
 
-    def __init__(self, model: str | None = None, timeout: float = 180.0, binary: str = "codex",
-                 raw_log: TextIO | None = None):
-        self.model = model
-        self.timeout = timeout
-        self.binary = binary
-        self.raw_log = raw_log
-
-    def available(self) -> bool:
-        return shutil.which(self.binary) is not None
+    binary, timeout = "codex", 180.0
 
     def _args(self, system: str, prompt: str, workdir: str) -> list[str]:
         full = (
@@ -187,7 +188,6 @@ class CodexCLIBackend:
         return args + [full]
 
     async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
-        import tempfile
         env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "CODEX_API_KEY")}  # ChatGPT 로그인 경로 강제
         with tempfile.TemporaryDirectory() as workdir:
             async for line in _run_cli(self._args(system, prompt, workdir), env, self.timeout,
@@ -244,7 +244,6 @@ class GeminiCLIBackend:
         return args
 
     async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
-        import tempfile
         env = {k: v for k, v in os.environ.items() if k not in ("GEMINI_API_KEY", "GOOGLE_API_KEY")}  # 계정 로그인 강제
         with tempfile.TemporaryDirectory() as workdir:
             if self.system_md:
@@ -286,7 +285,7 @@ def parse_gemini_json_line(line: str) -> tuple[str, bool, str | None]:
     return "", False, None
 
 
-class AgyCLIBackend:
+class AgyCLIBackend(_CLIBase):
     """`agy --print --output-format stream-json` (Antigravity CLI, Google 계정 로그인).
 
     Gemini CLI의 개인 계정 로그인이 끝나 이쪽으로 옮겼다. 본인 테스트 전용.
@@ -298,15 +297,7 @@ class AgyCLIBackend:
 
     name = "agy-cli"
 
-    def __init__(self, model: str | None = None, timeout: float = 180.0, binary: str = "agy",
-                 raw_log: TextIO | None = None):
-        self.model = model
-        self.timeout = timeout
-        self.binary = binary
-        self.raw_log = raw_log
-
-    def available(self) -> bool:
-        return shutil.which(self.binary) is not None
+    binary, timeout = "agy", 180.0
 
     def _args(self, system: str, prompt: str) -> list[str]:
         full = (
@@ -320,7 +311,6 @@ class AgyCLIBackend:
         return args
 
     async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
-        import tempfile
         env = {k: v for k, v in os.environ.items() if k not in ("GEMINI_API_KEY", "GOOGLE_API_KEY")}
         with tempfile.TemporaryDirectory() as workdir:
             got_delta = False
@@ -460,6 +450,11 @@ async def complete(backend: Backend, system: str, prompt: str) -> str:
 def json_object(text: str) -> dict:
     """모델 답에서 JSON 객체 하나를 읽는다. 코드 울타리는 벗긴다. 못 읽으면 ValueError."""
     return json.loads(text[text.index("{"):text.rindex("}") + 1])
+
+
+# 배포·비교용 API 백엔드. 구독 로그인 CLI 백엔드는 넣지 않는다.
+API_BACKENDS: dict[str, type] = {"anthropic": AnthropicAPIBackend, "openai": OpenAIAPIBackend,
+                                 "gemini-api": GeminiAPIBackend}
 
 
 class Meter:

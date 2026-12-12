@@ -20,20 +20,18 @@ from run_eval import BACKENDS, make_backend  # 같은 scripts 폴더
 
 from afterwhite.canon import Canon
 from afterwhite.guard import Guard
-from afterwhite.llm import AnthropicAPIBackend, GeminiAPIBackend, OpenAIAPIBackend
+from afterwhite.llm import API_BACKENDS
 from afterwhite.persona import load_spec
 from afterwhite.production import draft_conti
 
 ROOT = Path(__file__).resolve().parents[1]
 DRAFT_TOKENS = 4000  # API 백엔드 기본값 400은 대사용이라 콘티가 잘린다
-API = {"anthropic": (AnthropicAPIBackend, "max_tokens"), "openai": (OpenAIAPIBackend, "max_output_tokens"),
-       "gemini-api": (GeminiAPIBackend, "max_output_tokens")}
+LIMIT_ARG = {"anthropic": "max_tokens", "openai": "max_output_tokens", "gemini-api": "max_output_tokens"}
 
 
 def backend_for(name: str, model: str | None):
-    if name in API and model:
-        backend, limit = API[name]
-        return backend(model=model, **{limit: DRAFT_TOKENS})
+    if name in API_BACKENDS and model:
+        return API_BACKENDS[name](model=model, **{LIMIT_ARG[name]: DRAFT_TOKENS})
     return make_backend(name, model)  # CLI, 그리고 --model 없는 API 안내
 
 

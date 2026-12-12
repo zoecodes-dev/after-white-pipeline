@@ -42,10 +42,9 @@ from pathlib import Path
 from afterwhite import evaluation
 from afterwhite.broadcast import ReactionResult, react
 from afterwhite.canon import Canon
-from afterwhite.embeddings import make_embedder
+from afterwhite.embeddings import local_only, make_embedder
 from afterwhite.guard import Guard, leak_hits_written
-from afterwhite.llm import (AgyCLIBackend, AnthropicAPIBackend, ClaudeCLIBackend, CodexCLIBackend, GeminiAPIBackend,
-                            GeminiCLIBackend, OpenAIAPIBackend)
+from afterwhite.llm import API_BACKENDS, AgyCLIBackend, ClaudeCLIBackend, CodexCLIBackend, GeminiCLIBackend
 from afterwhite.memory import Memory
 from afterwhite.persona import load_spec
 from afterwhite.retrieval import make_source
@@ -86,7 +85,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def make_backend(name: str, model: str | None, out_dir: Path | None = None):
     """out_dir를 주면 CLI 원본 출력을 거기에 남긴다."""
-    api = {"anthropic": AnthropicAPIBackend, "openai": OpenAIAPIBackend, "gemini-api": GeminiAPIBackend}
+    api = API_BACKENDS
     cli = {"claude": ClaudeCLIBackend, "codex": CodexCLIBackend, "gemini": GeminiCLIBackend,
            "agy": AgyCLIBackend}
     if name in api:
@@ -203,7 +202,7 @@ async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> 
                 raise SystemExit(str(e)) from None
             config["embed_model"] = embedder.name
             # 방송 서버처럼, 숨은 내용의 의미 대조에는 로컬 임베딩만 쓴다
-            guard = Guard(canon, spec, local_embedder=embedder if embedder.name == "bge-m3" else None)
+            guard = Guard(canon, spec, local_embedder=local_only(embedder))
             if guard.local_embedder and await leak_hits_written(canon, spec):  # 의미 대조를 하는 때만 full
                 config["gate"] = "full"
             seed = json.loads((ROOT / "seed" / "canon.json").read_text(encoding="utf-8"))

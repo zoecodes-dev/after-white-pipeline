@@ -85,6 +85,11 @@ class OpenAIEmbedder:
         return _checked([d.embedding for d in response.data])
 
 
+def local_only(embedder: Embedder) -> Embedder | None:
+    """숨은 내용 대조에 써도 되는 임베더(이 기계에서 도는 것)만. 밖으로 보내는 임베더는 None."""
+    return embedder if embedder.name == "bge-m3" else None
+
+
 def make_embedder(name: str) -> Embedder:
     """설정값 EMBEDDER: bge-m3 | openai."""
     if name == "bge-m3":

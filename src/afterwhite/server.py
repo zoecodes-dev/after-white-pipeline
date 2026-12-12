@@ -29,12 +29,12 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 from . import broadcast
 from .broadcast import BroadcastStore, Event, Hub, Station
 from .canon import Canon
-from .embeddings import Embedder, make_embedder
+from .embeddings import Embedder, local_only, make_embedder
 from .evaluation import check_retrieval
 from .guard import Guard, leak_hits_written
 from .examples import load_bank, validate_bank
 from .life import KST, current_band, load_life, make_today
-from .llm import AnthropicAPIBackend, Backend, GeminiAPIBackend, OpenAIAPIBackend
+from .llm import API_BACKENDS, Backend
 from .memory import Memory
 from .persona import load_spec
 from .replies import REPLY_MAX, ReplyIntake
@@ -46,11 +46,8 @@ log = logging.getLogger(__name__)
 SEED = Path(__file__).resolve().parents[2] / "seed"
 KEEPALIVE_S = 15.0
 # 배포 경로는 API 키 백엔드뿐이다. 구독 로그인 CLI 백엔드는 이 표에 넣지 않는다.
-SERVER_BACKENDS = {
-    "openai": (OpenAIAPIBackend, "OPENAI_API_KEY"),
-    "anthropic": (AnthropicAPIBackend, "ANTHROPIC_API_KEY"),
-    "gemini-api": (GeminiAPIBackend, "GEMINI_API_KEY"),
-}
+SERVER_BACKENDS = {name: (API_BACKENDS[name], key) for name, key in (
+    ("openai", "OPENAI_API_KEY"), ("anthropic", "ANTHROPIC_API_KEY"), ("gemini-api", "GEMINI_API_KEY"))}
 REQUIRED = ("DATABASE_URL", "PUBLISHED_SEQ", "BACKEND", "MODEL", "SELECTOR_MODEL")
 
 
@@ -124,7 +121,7 @@ async def build_station(pool, settings: Settings, backend: Backend, selector: Ba
     await check_retrieval(settings.retrieval, pool, embedder)
     async with pool.connection() as conn:
         await init_world(conn, spec, settings.published_seq)
-    guard = Guard(canon, spec, local_embedder=embedder if embedder.name == "bge-m3" else None, checker=checker)
+    guard = Guard(canon, spec, local_embedder=local_only(embedder), checker=checker)
     return Station(
         ReplyIntake(pool, spec["members"]), backend, selector, canon, spec, settings.published_seq, guard,
         BroadcastStore(pool),
