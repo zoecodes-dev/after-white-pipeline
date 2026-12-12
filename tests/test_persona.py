@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -170,7 +171,7 @@ def test_shared_event_across_worlds_is_inconsistent(spec):
     w = WorldState.initial(spec, published_seq=8)
     ok = MemberEvent("e1", "현이 베르 단추를 채우려다 실패", ["hyun", "ver"],
                      {"ver": "아 잠깐 / 현이 형이 단추를", "hyun": "베르 단추는 포기했어요.", "hanbi": "둘이 또 싸움 ㅋㅋ"})
-    bad = MemberEvent("e2", "안주와 한비가 같이 장난침", ["anjo", "hanbi"])
+    bad = MemberEvent("e2", "안주와 오툼이 같이 장난침", ["anjo", "hanbi"])
     assert w.check_event_consistency(ok) == []
     assert w.check_event_consistency(bad)
 
@@ -233,3 +234,10 @@ def test_lore_more_than_one_in_ten_is_heavy(spec):
     assert broadcast_issues("hanbi", plain + ["천국 공기 좋다"], spec) == []
     heavy = broadcast_issues("hanbi", plain[:8] + ["천국 공기 좋다", "호수 보러 가자"], spec)
     assert [v.code for v in heavy] == ["lore_heavy"]
+
+
+def test_autumn_member_is_otum_and_summer_is_hyun():
+    canon = {e["entity_id"]: e for e in json.loads((ROOT / "seed" / "canon.json").read_text(encoding="utf-8"))["entities"]}
+    assert (canon["hanbi"]["name"], canon["hanbi"]["attrs"]["season"], canon["hanbi"]["attrs"]["color"]) == ("오툼", "가을", "#F2C98C")
+    assert (canon["hyun"]["name"], canon["hyun"]["attrs"]["season"], canon["hyun"]["attrs"]["color"]) == ("현", "여름", "#8FC7CC")
+    assert "한비" not in (ROOT / "seed" / "personas.json").read_text(encoding="utf-8")

@@ -1,6 +1,6 @@
 [
  {"id": "ev-oversleep", "summary": "베르가 늦잠을 자서 현이 깨우러 감", "participants": ["ver", "hyun"], "perspectives": {"ver": "깨워 준 게 고마운데 좀 억울함", "hyun": "연습 시간 지키라고 한 소리 함"}, "band": "spring", "place": "place.heaven", "cooldown_days": 4, "reveal_after_seq": 0},
- {"id": "ev-snack", "summary": "한비가 숨겨 둔 간식을 안주 몫까지 챙겨 둠", "participants": ["hanbi", "anjo"], "perspectives": {"hanbi": "안주 거 먼저 빼 둠", "anjo": "몰랐다가 알고 고마워함"}, "band": "summer", "place": "place.heaven", "cooldown_days": 3, "reveal_after_seq": 0},
+ {"id": "ev-snack", "summary": "오툼이 숨겨 둔 간식을 안주 몫까지 챙겨 둠", "participants": ["hanbi", "anjo"], "perspectives": {"hanbi": "안주 거 먼저 빼 둠", "anjo": "몰랐다가 알고 고마워함"}, "band": "summer", "place": "place.heaven", "cooldown_days": 3, "reveal_after_seq": 0},
  {"id": "ev-app", "summary": "방송 창이 잠깐 이상해짐", "participants": ["hiems"], "perspectives": {"hiems": "느긋하게 껐다 켬"}, "band": null, "place": "place.heaven", "cooldown_days": 7, "reveal_after_seq": 0},
  {"id": "ev-prop", "summary": "행사 소품 리본이 풀려서 다 같이 다시 묶음", "participants": ["ver", "hanbi", "hyun", "hiems", "anjo"], "perspectives": {"hyun": "리본 매듭을 처음부터 다시 가르침", "anjo": "몰래 연습해 둔 매듭을 보여 줌"}, "band": "autumn", "place": "place.heaven", "cooldown_days": 5, "reveal_after_seq": 0},
  {"id": "ev-first-rain", "summary": "넷이 처음으로 비를 맞음", "participants": ["ver", "hanbi", "hyun", "hiems"], "perspectives": {"hanbi": "소매가 젖어도 이상하지 않음"}, "band": null, "place": "place.human_world", "cooldown_days": 30, "reveal_after_seq": 8}

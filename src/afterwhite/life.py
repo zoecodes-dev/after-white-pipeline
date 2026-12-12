@@ -31,8 +31,8 @@ class Band:
 
 BANDS: tuple[Band, ...] = (
     Band("spring", "ver", "#F2B3C3", "베르의 시간", "morning", 6),
-    Band("summer", "hanbi", "#8FC7CC", "한비의 시간", "midday", 11),
-    Band("autumn", "hyun", "#F2C98C", "현의 시간", "afternoon", 16),
+    Band("summer", "hyun", "#8FC7CC", "현의 시간", "midday", 11),
+    Band("autumn", "hanbi", "#F2C98C", "오툼의 시간", "afternoon", 16),
     Band("winter", "hiems", "#CBD6E6", "히엠의 시간", "rest", 21),
 )
 HUMAN_LABELS = {"spring": "아침", "summer": "낮", "autumn": "저녁", "winter": "밤"}

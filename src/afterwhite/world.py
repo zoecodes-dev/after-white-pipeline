@@ -21,7 +21,7 @@ class MemberState:
 
 @dataclass(frozen=True)
 class Claim:
-    """방송 속 문장에서 뽑은 구조화된 주장. 예: 한비가 '히엠 형 자'라고 말함."""
+    """방송 속 문장에서 뽑은 구조화된 주장. 예: 오툼이 '히엠 형 자'라고 말함."""
     speaker: str
     subject: str
     attr: str      # 'awake' | 'location' | 'doing'

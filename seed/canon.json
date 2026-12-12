@@ -25,10 +25,10 @@
   "entities": [
     {"entity_id": "ver", "kind": "member", "name": "베르", "aliases": ["Ver", "봄"],
      "attrs": {"season": "봄", "name_origin": "라틴어 ver(봄)", "fear": "시작", "color": "#F2B3C3", "prop": "symbol.mirror_shard", "outfit_quirk": "셔츠 첫 단추를 늘 못 채움", "face": "동그란 얼굴, 처진 눈, 덧니"}},
-    {"entity_id": "hanbi", "kind": "member", "name": "한비", "aliases": ["Hanbi", "여름"],
-     "attrs": {"season": "여름", "name_origin": "큰 비", "fear": "버려짐", "color": "#8FC7CC", "prop": "symbol.paper_boat", "outfit_quirk": "재킷을 어깨에만 걸침, 소매 끝이 늘 젖음", "face": "긴 얼굴, 가늘게 올라간 눈, 오른쪽 눈 밑 점"}},
-    {"entity_id": "hyun", "kind": "member", "name": "현", "aliases": ["Hyun", "가을", "炫"],
-     "attrs": {"season": "가을", "name_origin": "밝을 현(炫)", "fear": "빛나지 못함", "color": "#F2C98C", "prop": "symbol.lantern", "outfit_quirk": "가장 완벽하게 갖춰 입고 은색 브로치", "face": "여우 눈, 한쪽 보조개"}},
+    {"entity_id": "hanbi", "kind": "member", "name": "오툼", "aliases": ["Autum", "가을"],
+     "attrs": {"season": "가을", "name_origin": "라틴어 autumnus(가을)", "fear": "버려짐", "color": "#F2C98C", "prop": "symbol.paper_boat", "outfit_quirk": "재킷을 어깨에만 걸침, 소매 끝이 늘 젖음", "face": "긴 얼굴, 가늘게 올라간 눈, 오른쪽 눈 밑 점"}},
+    {"entity_id": "hyun", "kind": "member", "name": "현", "aliases": ["Hyun", "여름", "炫"],
+     "attrs": {"season": "여름", "name_origin": "밝을 현(炫)", "fear": "빛나지 못함", "color": "#8FC7CC", "prop": "symbol.lantern", "outfit_quirk": "가장 완벽하게 갖춰 입고 은색 브로치", "face": "여우 눈, 한쪽 보조개"}},
     {"entity_id": "hiems", "kind": "member", "name": "히엠", "aliases": ["Hiems", "겨울"],
      "attrs": {"season": "겨울", "name_origin": "라틴어 hiems(겨울)", "fear": "잊힘", "color": "#CBD6E6", "prop": "symbol.mitten", "outfit_quirk": "안쪽 깃에 바랜 자수 이름", "face": "졸린 눈, 은색 속눈썹"}},
     {"entity_id": "anjo", "kind": "member", "name": "안주", "aliases": ["Anjo", "천사"],
@@ -65,8 +65,8 @@
     {"entity_id": "symbol.mirror_shard", "layer": "canon", "statement": "거울 조각은 호수의 빈 틈과 모양이 꼭 맞는 호수의 조각이다.", "reveal_after_seq": 7, "plant_episode": "01"},
     {"entity_id": "symbol.bud", "layer": "production", "statement": "베르가 손을 뻗었던 봉오리만 살짝 벌어져 있다. 3단계에서 활짝 핀 장면으로 회수한다.", "reveal_after_seq": null, "plant_episode": "02", "payoff_stage": 3},
 
-    {"entity_id": "symbol.wet_sleeve", "layer": "canon", "statement": "비가 오지 않는 천국에서 한비의 소매 끝에서만 물방울이 떨어진다.", "reveal_after_seq": 3, "plant_episode": "01"},
-    {"entity_id": "symbol.paper_boat", "layer": "canon", "statement": "한비는 젖은 종이배를 물 없는 분수에 내려놓는다.", "reveal_after_seq": 3, "plant_episode": "03"},
+    {"entity_id": "symbol.wet_sleeve", "layer": "canon", "statement": "비가 오지 않는 천국에서 오툼의 소매 끝에서만 물방울이 떨어진다.", "reveal_after_seq": 3, "plant_episode": "01"},
+    {"entity_id": "symbol.paper_boat", "layer": "canon", "statement": "오툼은 젖은 종이배를 물 없는 분수에 내려놓는다.", "reveal_after_seq": 3, "plant_episode": "03"},
     {"entity_id": "symbol.paper_boat", "layer": "production", "statement": "버려진 게 아니라 스스로 떠나왔음을 깨닫고, 종이배가 비 오는 인간 세계에서 처음 물에 뜬다.", "reveal_after_seq": null, "payoff_stage": 2},
 
     {"entity_id": "symbol.lantern", "layer": "canon", "statement": "현은 대낮에도 랜턴을 놓지 못한다. 랜턴 빛이 천국에 없던 그림자를 만든다.", "reveal_after_seq": 4, "plant_episode": "04"},

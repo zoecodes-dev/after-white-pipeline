@@ -239,7 +239,7 @@ def test_openai_backend_uses_instructions_and_streams():
     backend = OpenAIAPIBackend(model="gpt-test", client=client)
     r = run(react(backend, canon, spec, "hanbi", 5, "오늘 힘들었어"))
     kw = client.responses.kwargs
-    assert "한비" in kw["instructions"]          # 시스템 카드는 instructions로
+    assert "오툼" in kw["instructions"]          # 시스템 카드는 instructions로
     assert "[기억해]" in kw["input"]             # 턴 리마인더는 입력 쪽
     assert kw["stream"] is True and kw["store"] is False
     assert [m.text for m in r.sent] == ["거기 비 와?", "오늘은 내가 있을게"]
@@ -445,7 +445,7 @@ def test_station_keeps_members_apart(monkeypatch):
         async def stream(self, system, prompt, on_usage=None):
             if "베르이다" in system:
                 await asyncio.sleep(10)
-            if "한비이다" in system:
+            if "오툼이다" in system:
                 raise RuntimeError("끊김")
             yield "현이에요"
 

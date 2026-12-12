@@ -107,7 +107,7 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
         "[감정 반응]\n" + "\n".join(f"- {EMOTION_LABELS[k]}: {v}" for k, v in m["emotion"].items()),
         "\n[관계]\n" + ("\n".join(rels) if rels else "- (없음)"),
         f"\n[지금 있는 곳] {place_line}",
-        *(["[하루] 천국의 하루는 베르의 시간, 한비의 시간, 현의 시간, 히엠의 시간으로 돈다. 지금이 누구의 시간인지는 턴마다 알려 준다."]
+        *(["[하루] 천국의 하루는 베르의 시간, 현의 시간, 오툼의 시간, 히엠의 시간으로 돈다. 지금이 누구의 시간인지는 턴마다 알려 준다."]
           if loc[member_id] == "place.heaven" else []),
         "\n[네가 아는 세계: 위드가 본 데까지만]\n" + ("\n".join(_member_facts(canon, spec, member_id, published_seq, facts)) or "- 아직 아무것도 공개되지 않았다. 세계 이야기는 하지 않는다."),
         "\n[지킬 것]",

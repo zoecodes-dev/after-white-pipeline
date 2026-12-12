@@ -13,8 +13,8 @@ def at(h, m=0):
 
 
 @pytest.mark.parametrize("h,m,owner", [
-    (5, 59, "hiems"), (6, 0, "ver"), (10, 59, "ver"), (11, 0, "hanbi"),
-    (16, 0, "hyun"), (20, 59, "hyun"), (21, 0, "hiems"), (0, 0, "hiems"),
+    (5, 59, "hiems"), (6, 0, "ver"), (10, 59, "ver"), (11, 0, "hyun"),
+    (16, 0, "hanbi"), (20, 59, "hanbi"), (21, 0, "hiems"), (0, 0, "hiems"),
 ])
 def test_band_boundaries_in_kst(h, m, owner):
     assert current_band(at(h, m)).owner == owner
@@ -119,3 +119,10 @@ def test_today_is_planned_once_per_day_and_respects_cooldown():
     clock["now"] = at(9) + timedelta(days=1)
     second = today()
     assert second[0].event_id != first[0].event_id  # 어제 것은 쿨다운
+
+
+def test_noon_is_hyun_summer_and_evening_is_autumn_otum():
+    """현은 여름(한낮 햇살), 오툼(hanbi)은 가을(해 질 녘). 색도 계절을 따라간다."""
+    noon, dusk = current_band(at(12)), current_band(at(17))
+    assert (noon.key, noon.owner, noon.label, noon.color) == ("summer", "hyun", "현의 시간", "#8FC7CC")
+    assert (dusk.key, dusk.owner, dusk.label, dusk.color) == ("autumn", "hanbi", "오툼의 시간", "#F2C98C")

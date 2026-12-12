@@ -78,7 +78,7 @@ def check(member_id: str, text: str, spec: dict, context: dict | None = None) ->
         v("neo", "'너'를 쓰지 않는 멤버가 '너'를 씀")
 
     # 멤버별 ------------------------------------------------------------
-    # 머뭇거림(베르)·칭찬 되묻기(현)·다음 방문 확인(한비)은 두려움이 새는 순간이라
+    # 머뭇거림(베르)·칭찬 되묻기(현)·다음 방문 확인(오툼)은 두려움이 새는 순간이라
     # 메시지마다 요구하지 않는다. 너무 잦은지는 broadcast_issues가 방송 단위로 본다.
     if member_id == "ver":
         first = next((r for r in regs if r != "neutral"), None)
@@ -87,7 +87,7 @@ def check(member_id: str, text: str, spec: dict, context: dict | None = None) ->
 
     elif member_id == "hanbi":
         if "jondaet" in regs:
-            v("register", "한비가 존댓말을 씀")
+            v("register", "오툼이 존댓말을 씀")
         if ctx.get("fan_apologized") and re.search(r"(내일도|또)\s?(올|와)", text):
             v("guilt", "미안해하는 위드에게 다음 방문을 요구함")
         if "마음이 젖" in text:
