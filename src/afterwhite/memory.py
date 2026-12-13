@@ -37,15 +37,22 @@ LIMIT %s
 """
 FAN_SQL = """
 SELECT memory_id, content FROM fan_memories
-WHERE fan_id = %s AND member_id = %s AND embed_model = %s
+WHERE fan_id = %s AND member_id = %s AND embed_model = %s AND superseded_by IS NULL
 ORDER BY 1 - (embedding <=> %s::vector) + 0.2 * salience
          + 0.1 / (1 + EXTRACT(EPOCH FROM now() - COALESCE(last_used_at, created_at)) / 86400) DESC
+LIMIT %s
+"""
+# 추출 모델에 "이 사정이 바꾸는 기억"의 후보로 건네는 것. 답장과 가까운 순
+FAN_CANDIDATES_SQL = """
+SELECT memory_id, content FROM fan_memories
+WHERE fan_id = %s AND member_id = %s AND embed_model = %s AND superseded_by IS NULL
+ORDER BY embedding <=> %s::vector
 LIMIT %s
 """
 # "나 기억해?"처럼 기억을 묻는 말. 내용이 없어 유사도 대신 중요·최근 순으로 회상한다
 FAN_ASKED_SQL = """
 SELECT memory_id, content FROM fan_memories
-WHERE fan_id = %s AND member_id = %s AND embed_model = %s
+WHERE fan_id = %s AND member_id = %s AND embed_model = %s AND superseded_by IS NULL
 ORDER BY salience
          + 1.0 / (1 + EXTRACT(EPOCH FROM now() - COALESCE(last_used_at, created_at)) / 86400) DESC
 LIMIT %s
@@ -64,8 +71,9 @@ class Recall:
     fan: list[str]
 
 
-def parse_extraction(text: str, speaker: str, members, places) -> tuple[str | None, float, list[Claim]] | None:
-    """모델 응답 → (비개인 맥락, 중요도, claim). 못 읽으면 None. 모르는 멤버·속성·값은 버린다."""
+def parse_extraction(text: str, speaker: str, members, places,
+                     candidates: int = 0) -> tuple[str | None, float, list[Claim], int | None] | None:
+    """모델 응답 → (비개인 맥락, 중요도, claim, 대체할 후보 번호). 못 읽으면 None. 모르는 멤버·속성·값·번호는 버린다."""
     try:
         data = json_object(text)
         raw_claims = data["claims"]
@@ -89,7 +97,11 @@ def parse_extraction(text: str, speaker: str, members, places) -> tuple[str | No
     context = (" ".join(context.split())[:CONTEXT_MAX] or None) if isinstance(context, str) else None
     # 인자 순서 덕분에 NaN은 0.0이 된다
     salience = min(1.0, max(0.0, salience)) if isinstance(salience, (int, float)) else 0.5
-    return context, salience, claims
+    # 이번에 건넨 번호(1부터)만. bool은 int의 하위형이라 따로 막는다
+    replaces = data.get("replaces")
+    if not (type(replaces) is int and 1 <= replaces <= candidates) or context is None:
+        replaces = None
+    return context, salience, claims, replaces
 
 
 def repeats_personal_info(text: str, reply: str) -> bool:
@@ -142,16 +154,29 @@ class Memory:
         # 숨은 말이 섞인 답장은 추출 모델에 넘기지 않는다
         if reply and await self.guard.hidden_hits(reply[1], member_id, published_seq):
             reply = None
-        extracted = await self._extract(member_id, published_seq, sent, reply[1] if reply else None)
+        candidates = await self._candidates(reply[0], member_id, published_seq, reply[1]) if reply else []
+        extracted = await self._extract(member_id, published_seq, sent, reply[1] if reply else None,
+                                        [content for _, content in candidates])
         if extracted is None:
             return None
-        context, salience, claims = extracted
+        context, salience, claims, replaces = extracted
         if reply and context and await self._may_keep(context, reply[1], member_id, published_seq):
-            await self._store_fan(reply[0], member_id, context, salience)
+            old = candidates[replaces - 1][0] if replaces else None
+            await self._store_fan(reply[0], member_id, context, salience, old)
         async with self.pool.connection() as conn:
             return sum([await apply_claim(conn, self.spec, published_seq, claim) for claim in claims])
 
-    async def _extract(self, member_id: str, published_seq: int, sent: list[str], reply: str | None):
+    async def _candidates(self, fan_id: UUID, member_id: str, published_seq: int, reply: str) -> list[tuple[int, str]]:
+        """이 위드·이 멤버의 지금 기억 중 답장과 가까운 것. 지금 숨김인 말이 든 기억은 건네지 않는다."""
+        [vector] = await self.embedder.embed([reply])
+        async with self.pool.connection() as conn:
+            cursor = await conn.execute(FAN_CANDIDATES_SQL,
+                                        (fan_id, member_id, self.embedder.name, str(vector), CANDIDATES))
+            found = await cursor.fetchall()
+        return await self._speakable(found, member_id, published_seq, RECALL_FAN)
+
+    async def _extract(self, member_id: str, published_seq: int, sent: list[str], reply: str | None,
+                       remembered: list[str]):
         members = ", ".join(f"{m}={self.canon.entities[m]['name']}" for m in self.spec["members"])
         # 아직 안 나온 장소 이름은 프롬프트에 넣지 않는다
         places = sorted(set(resolve_locations(self.spec, published_seq).values()))
@@ -160,6 +185,8 @@ class Memory:
             '{"context": 문자열 또는 null, "salience": 0~1, "claims": [{"subject": 멤버 id, "attr": 속성, "value": 값}]}\n'
             "- context: 위드 답장에서 다음에 기억할 만한 사정 한 줄. 이름·학교·사는 곳은 빼고, 없으면 null.\n"
             "- salience: context가 다음 대화에 중요한 정도.\n"
+            "- replaces: context가 [이 위드에 대한 기억]의 한 줄을 바꾸는 새 사정이면(예: 고3 → 대학 합격) "
+            "그 번호, 아니면 null.\n"
             "- claims: 멤버가 보낸 메시지가 지금 상태를 분명히 말한 것만. 위드 답장에서는 뽑지 않는다.\n"
             "- attr과 value: awake(true 또는 false), doing(짧은 문자열), location("
             + ", ".join(f"{p}={PLACE_NAMES[p]}" for p in places) + f", 그 밖의 곳은 {ELSEWHERE})\n"
@@ -169,12 +196,14 @@ class Memory:
         prompt = f"[말한 멤버] {member_id}\n[멤버가 보낸 메시지]\n" + "\n".join(sent)
         if reply:
             prompt += f"\n\n[위드 답장: 인용]\n{reply}"
+        if remembered:  # 예전 위드 답장에서 뽑은 글이라 인용으로 둔다
+            prompt += "\n\n[이 위드에 대한 기억: 인용]\n" + "\n".join(f"{i}. {c}" for i, c in enumerate(remembered, 1))
         try:
             text = await complete(self.backend, system, prompt)
         except Exception as e:  # 추출 실패는 미판정이다. 답장 내용이 섞일 수 있어 종류만 남긴다.
             log.warning("claim 추출 호출 실패: %s", type(e).__name__)
             return None
-        extracted = parse_extraction(text, member_id, self.spec["members"], {*places, ELSEWHERE})
+        extracted = parse_extraction(text, member_id, self.spec["members"], {*places, ELSEWHERE}, len(remembered))
         if extracted is None:
             log.warning("claim 추출 응답을 읽지 못함")
         return extracted
@@ -192,11 +221,17 @@ class Memory:
                 "VALUES (%s, %s, %s, %s, %s::vector)",
                 (member_id, content, published_seq, self.embedder.name, str(vector)))
 
-    async def _store_fan(self, fan_id: UUID, member_id: str, content: str, salience: float) -> None:
+    async def _store_fan(self, fan_id: UUID, member_id: str, content: str, salience: float,
+                         replaces: int | None) -> None:
         [vector] = await self.embedder.embed([content])
-        async with self.pool.connection() as conn:
+        async with self.pool.connection() as conn, conn.transaction():
             await conn.execute("INSERT INTO fans (fan_id) VALUES (%s) ON CONFLICT (fan_id) DO NOTHING", (fan_id,))
-            await conn.execute(
+            cursor = await conn.execute(
                 "INSERT INTO fan_memories (fan_id, member_id, content, salience, embed_model, embedding) "
-                "VALUES (%s, %s, %s, %s, %s, %s::vector)",
+                "VALUES (%s, %s, %s, %s, %s, %s::vector) RETURNING memory_id",
                 (fan_id, member_id, content, salience, self.embedder.name, str(vector)))
+            if replaces is not None:  # 같은 위드·멤버의 줄만 (후보도 그렇게 골랐지만 한 번 더)
+                [new] = await cursor.fetchone()
+                await conn.execute(
+                    "UPDATE fan_memories SET superseded_by = %s WHERE memory_id = %s AND fan_id = %s "
+                    "AND member_id = %s AND superseded_by IS NULL", (new, replaces, fan_id, member_id))

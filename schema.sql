@@ -50,8 +50,10 @@ CREATE TABLE facts (
     reveal_after_seq SMALLINT,
     plant_episode  TEXT REFERENCES episodes,     -- 복선을 심은 편
     payoff_stage   SMALLINT REFERENCES stages,   -- 회수 예정 단계
+    -- 지금은 채우지 않는다: 문장이 바뀌면 fact_key가 바뀌어 적재가 옛 행을 지운다.
+    -- 정본의 이력은 seed의 git 기록과 decisions가 맡는다(EXPERIMENTS 29).
     canon_version  INT NOT NULL DEFAULT 1,
-    superseded_by  BIGINT REFERENCES facts,      -- 설정이 바뀌면 새 사실을 가리킨다
+    superseded_by  BIGINT REFERENCES facts,
     source_ref     TEXT,                         -- 기획서 탭/블록 위치
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -100,7 +102,8 @@ CREATE TABLE fan_memories (
     embed_model   TEXT NOT NULL,                        -- 다른 모델의 벡터는 서로 비교하지 않는다
     embedding     vector(1024) NOT NULL,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    last_used_at  TIMESTAMPTZ
+    last_used_at  TIMESTAMPTZ,
+    superseded_by BIGINT REFERENCES fan_memories         -- 바뀐 사정이 들어오면 새 줄을 가리킨다. 회상에서 뺀다
 );
 CREATE INDEX fan_memories_fan_idx ON fan_memories (fan_id, member_id);
 
