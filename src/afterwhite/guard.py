@@ -115,9 +115,14 @@ SPOILER_KEYWORDS: dict[str, int | None] = {
 }
 
 
+def rejected_block(rejected: list[tuple[str, str]]) -> str:
+    """초안 프롬프트와 판정 프롬프트가 같이 쓰는 버린 안 칸."""
+    return "[버린 안]\n" + "\n".join(f"- {option} — {why}" for option, why in rejected)
+
+
 @dataclass(frozen=True)
 class CanonViolation:
-    kind: str    # 'hidden' | 'contradiction' | 'unjudged'
+    kind: str    # 'hidden' | 'rejected' | 'contradiction' | 'unjudged'
     detail: str  # 사람이 보는 기록. 프롬프트에 넣지 않는다
 
 
@@ -214,6 +219,12 @@ class Guard:
             return []
         return ["checker_block" if verdict.get("block") is True else "checker_unjudged"]
 
+    async def rejected_options(self) -> list[tuple[str, str]]:
+        """결정 로그의 버린 안 (안, 버린 이유). 결정 문장·이유는 제작 전용 낱말이 섞여 있어 쓰지 않는다."""
+        seq = self.canon.last_seq
+        options = [(r["option"], r["why_rejected"]) for d in self.canon.decisions for r in d.get("rejected", [])]
+        return await self.clean(options, None, seq, key=lambda o: f"{o[0]} {o[1]}")
+
     async def canon_violations(self, text: str, *, member_id: str | None, published_seq: int | None,
                                judge: Backend) -> list[CanonViolation]:
         """숨은 내용은 코드로, 모순은 판정 모델로 본다. 둘 다 None이면 콘티 모드(마지막 편 기준)."""
@@ -221,15 +232,21 @@ class Guard:
         hits = await self.hidden_hits(text, member_id, seq)
         if hits:  # 걸린 글은 어떤 모델에도 보내지 않는다
             return [CanonViolation("hidden", ", ".join(hits))]
+        conti = member_id is None and published_seq is None
+        rejected = await self.rejected_options() if conti else []
+        # 낱말 그대로 다시 쓴 것은 코드로 잡는다. 말을 바꾼 재사용은 아래 판정 모델 몫
+        if reused := [option for option, _ in rejected if option in text]:
+            return [CanonViolation("rejected", ", ".join(reused))]
         excluded = excluded_by_limits(self.canon, self.spec, member_id) if member_id else frozenset()
         known, unknown = [], []
         # 멤버를 넘기지 않는다: 지식 한계로 걸리면 아래의 "모르는 것" 목록이 빈다
         for f in await self.clean(self.canon.visible_facts(Audience.FAN, seq), None, seq, key=lambda f: f.statement):
             (unknown if fact_key(f.entity_id, f.statement) in excluded else known).append(f"- {f.statement}")
         names = ", ".join(self.canon.entities[m]["name"] for m in self.spec["members"])
-        if member_id is None and published_seq is None:  # 콘티 모드
+        if conti:
             subject = "영상 콘티 초안이"
             rules = ("- 공개 설정과 반대되는 내용, 공개 설정에 없는 세계 규칙을 새로 만든 것은 위반이다.\n"
+                     "- [버린 안]을 말을 바꿔서라도 다시 쓴 것은 위반이다.\n"
                      "- 새 장면, 인물의 행동, 화면과 소리 묘사는 위반이 아니다.\n")
         else:
             subject = "아이돌 멤버가 팬에게 보낸 글이"
@@ -243,6 +260,8 @@ class Guard:
         prompt = f"[멤버] {names}\n[공개 설정]\n" + "\n".join(known)
         if unknown:
             prompt += "\n\n[글을 쓴 멤버는 모르는 것]\n" + "\n".join(unknown)
+        if rejected:
+            prompt += "\n\n" + rejected_block(rejected)
         verdict = await ask_json(judge, system, f"{prompt}\n\n[판정할 글: 인용]\n{text}")
         if not isinstance(verdict.get("violation"), bool):
             return [CanonViolation("unjudged", "판정 응답을 읽지 못함")]

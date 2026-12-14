@@ -155,3 +155,39 @@ def test_broadcast_path_does_not_load_production():
     assert loaded_after_importing("afterwhite.server", "afterwhite.broadcast", "afterwhite.replies") == "[]"
     # 위의 빈 목록이 헛돌지 않는지: production을 올리면 둘 다 잡힌다
     assert loaded_after_importing("afterwhite.production") == "['afterwhite.production', 'langgraph']"
+
+
+# 버린 안: 결정 로그의 rejected만 쓴다. 결정 문장·이유에는 제작 전용 낱말이 섞여 있다 ----------
+REJECTED = [f"{r['option']} — {r['why_rejected']}" for d in SEED["decisions"] for r in d.get("rejected", [])]
+
+
+def test_draft_and_judge_prompts_list_the_rejected_options():
+    _, writes, judged = run()
+    for line in REJECTED:
+        assert line in writes[0][1] and line in judged[0][1]
+    assert "버린 안" in judged[0][0]
+
+
+def test_rejected_option_in_draft_is_caught_without_the_judge():
+    conti, writes, judged = run(drafts=("컷 1. 등 뒤로 날개가 펼쳐진다", "컷 1. 비 오는 거리"), verdicts=(OK,))
+    assert (conti.draft, conti.violations, conti.attempts) == ("컷 1. 비 오는 거리", (), 2)
+    assert len(judged) == 1  # 코드로 걸린 초안은 판정 모델에 보내지 않는다
+    assert "버린 안을 다시 씀" in writes[1][1] and "등 뒤로 날개" not in writes[1][1]
+
+
+def test_rejected_options_stay_out_of_the_broadcast_judge():
+    judge = FakeBackend(OK)
+    asyncio.run(Guard(canon, spec).canon_violations("오늘 산책했어", member_id="ver", published_seq=3, judge=judge))
+    [(system, prompt)] = judge.calls
+    assert "버린 안" not in system + prompt
+    assert not any(r.split(" — ")[0] in prompt for r in REJECTED)
+
+
+def test_rejected_option_with_hidden_words_never_reaches_a_prompt():
+    seed = json.loads(json.dumps(SEED))
+    seed["decisions"][0]["rejected"].append({"option": "소매의 별 자국", "why_rejected": "너무 이름"})
+    hidden = Canon.from_dict(seed)
+    writer, judge = Replies("컷 1. 비"), Replies(OK)
+    asyncio.run(production.draft_conti(Guard(hidden, spec), seed["stages"], writer, judge))
+    text = joined(writer.calls + judge.calls)
+    assert "별 자국" not in text and REJECTED[0] in text

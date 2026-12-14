@@ -11,18 +11,20 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from .canon import Audience
-from .guard import CanonViolation, Guard
+from .guard import CanonViolation, Guard, rejected_block
 from .llm import Backend, complete
 
 MAX_REWRITES = 2
 SYSTEM = (
     "아이돌 IP AFTER WHITE의 영상 콘티 초안을 쓰는 제작 보조다.\n"
     "- [공개 설정]과 어긋나지 않게 쓰고, 새 세계 설정은 만들지 않는다.\n"
+    "- [버린 안]은 이유가 있어 버린 것이니 말을 바꿔서도 쓰지 않는다.\n"
     "- 컷 번호를 붙여 화면, 동작, 소리를 적는다.\n"
     "- 콘티만 답한다."
 )
 # 재작성에 알려 주는 것은 위반 종류뿐이다. 이전 초안과 걸린 낱말(detail)은 넣지 않는다.
-KIND_LABELS = {"hidden": "공개 설정 밖의 내용", "contradiction": "공개 설정과 어긋남", "unjudged": "검사하지 못함"}
+KIND_LABELS = {"hidden": "공개 설정 밖의 내용", "rejected": "버린 안을 다시 씀", "contradiction": "공개 설정과 어긋남",
+               "unjudged": "검사하지 못함"}
 
 
 @dataclass(frozen=True)
@@ -47,10 +49,12 @@ async def _draft_prompt(guard: Guard, stages: list[dict], member_id: str | None)
              await guard.clean(canon.visible_facts(Audience.FAN, last), None, last, key=lambda f: f.statement)]
     names = {s["stage_no"]: s["name"] for s in stages}
     focus = f"\n[중심 멤버] {canon.entities[member_id]['name']}" if member_id else ""
+    rejected = await guard.rejected_options()
     return (
         f"[멤버] {', '.join(canon.entities[m]['name'] for m in members)}{focus}\n"
         f"[이야기 단계] 1단계 {names[1]} → 2단계 {names[2]}\n"
         "[공개 설정]\n" + "\n".join(facts) +
+        ("\n\n" + rejected_block(rejected) if rejected else "") +
         f"\n\n2단계 '{names[2]}'의 콘티 초안을 써 주세요."
     )
 
