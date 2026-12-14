@@ -194,6 +194,31 @@ def test_drift_compares_the_same_scenarios_in_both_windows(monkeypatch):
     assert len({reply for reply, _ in seen}) == len({c["reply"] for c in CASES})
 
 
+@pytest.mark.parametrize("measured", [[], ["--price-in", "1", "--price-out", "2"]])
+@pytest.mark.parametrize("no_memory", [[], ["--no-memory"]])
+def test_run_eval_can_turn_the_remembered_memory_off(script, monkeypatch, tmp_path, measured, no_memory):
+    backend = fake_cli(FINE)()
+    monkeypatch.setattr(script, "ClaudeCLIBackend", lambda model=None, raw_log=None: backend)
+    run_script(script, tmp_path, "--only", "love_12", *measured, *no_memory)
+    [memory] = next(c for c in CASES if c["id"] == "love_12")["remembered"]
+    assert (memory in backend.calls[0][1]) is not bool(no_memory)
+
+
+def test_compare_counts_only_memory_cases_that_flip(script, tmp_path, capsys):
+    def write(name, **passed):
+        path = tmp_path / name
+        lines = [{"run": {}}] + [{"case": case, "pass": ok, "error": None} for case, ok in passed.items()]
+        path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+        return str(path)
+
+    on = write("on.jsonl", love_12=False, love_01=False)
+    off = write("off.jsonl", love_12=True, love_01=True)
+    asyncio.run(script.main(["--compare", on, off], out_dir=tmp_path))
+    out = capsys.readouterr().out
+    assert "기억 때문에 틀림 1" in out and "love_12" in out
+    assert "love_01" not in out  # 기억이 없는 사례는 모델이 흔들린 것이라 세지 않는다
+
+
 def test_blocked_only_case_has_no_member_conflict_verdict():
     saved = []
 

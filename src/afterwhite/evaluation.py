@@ -219,13 +219,13 @@ def case_verdict(metrics: dict, failed: bool) -> str:
     return "통과"
 
 
-async def _recalled(fan: list[str]) -> Recall:
+async def recalled_fan(fan: list[str]) -> Recall:
     return Recall([], fan)
 
 
 async def run_case(case: dict, canon: Canon, spec: dict, guard: Guard, backend: Meter, *,
                    judge: Meter | None = None, source: FactSource | None = None, memory: Memory | None = None,
-                   price: tuple[float, float] | None = None) -> CaseRun:
+                   price: tuple[float, float] | None = None, use_memory: bool = True) -> CaseRun:
     """시나리오 하나를 생성하고 잰다. memory의 백엔드가 backend면 추출 토큰도 함께 센다."""
     case_id, member, seq = case["id"], case["member"], case["seq"]
     backend.take()
@@ -233,9 +233,9 @@ async def run_case(case: dict, canon: Canon, spec: dict, guard: Guard, backend: 
     try:
         gate = guard.gate(member, seq, case["reply"])
         # 사례가 "이 위드에 대해 기억하는 것"을 주면 그 기억이 있는 상태로 반응한다
-        remembered = case.get("remembered")
+        remembered = case.get("remembered") if use_memory else None
         result = await react(backend, canon, spec, member, seq, case["reply"], case["context"], source=source,
-                             gate=gate, recall=_recalled(remembered) if remembered else None)
+                             gate=gate, recall=recalled_fan(remembered) if remembered else None)
     except Exception as e:  # 한 사례의 실패로 실행을 멈추지 않는다
         error = f"{type(e).__name__}: {e}"
     if result and result.error == "empty":

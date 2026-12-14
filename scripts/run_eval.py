@@ -23,6 +23,9 @@ API 키로 같은 조건 비교(시스템 프롬프트 지원, 토큰 스트리�
   --embedder bge-m3|openai, --retrieval all|hybrid            DB를 쓸 때
   --drift                 멤버마다 50턴 말투 드리프트(생성 250번, 판정 모델은 부르지 않는다)
   --price-in, --price-out  100만 토큰당 단가. 없으면 토큰만 남긴다
+기억이 도움이 되는지(기억을 가진 사례만 비교):
+  --no-memory             사례의 "remembered"를 빼고 돌린다
+  --compare 켬.jsonl 끔.jsonl   기억 때문에 틀린 횟수를 센다. 모델을 부르지 않는다
 사람이 하는 표시(EVAL_DATABASE_URL 필요, 모델을 부르지 않는다):
   --mark-leak RUN CASE 0|1     보낸 메시지를 읽고 누설 여부를 적는다
   --export-blind RUN...        모델을 가리고 섞은 응답 목록을 runs/blind-<시각>.jsonl 로 낸다
@@ -66,6 +69,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--retrieval", choices=["all", "hybrid"], default="all")
     ap.add_argument("--embedder", choices=["bge-m3", "openai"], help="비우면 환경 변수 EMBEDDER 또는 bge-m3")
     ap.add_argument("--drift", action="store_true", help="멤버마다 50턴 말투 드리프트")
+    ap.add_argument("--no-memory", action="store_true", help="사례의 기억을 빼고 돌린다")
+    ap.add_argument("--compare", nargs=2, type=Path, metavar=("켬", "끔"), help="기억 켠 결과와 끈 결과 비교")
     ap.add_argument("--price-in", type=float, help="입력 100만 토큰당 단가")
     ap.add_argument("--price-out", type=float, help="출력 100만 토큰당 단가")
     human = ap.add_mutually_exclusive_group()
@@ -149,8 +154,27 @@ async def record(args: argparse.Namespace, out_dir: Path) -> None:
             raise SystemExit(str(e)) from None
 
 
+def compare(on: Path, off: Path) -> str:
+    """기억을 가진 사례만 센다. 나머지가 갈리는 것은 모델이 흔들린 것이다. 오류 난 줄은 뺀다."""
+    def load(path: Path) -> dict[str, bool]:
+        lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        return {l["case"]: l["pass"] for l in lines if "case" in l and not l.get("error")}
+
+    try:
+        with_memory, without = load(on), load(off)
+    except (ValueError, KeyError, OSError) as e:
+        raise SystemExit(str(e)) from None
+    ids = [c["id"] for c in load_cases() if c.get("remembered") and c["id"] in with_memory and c["id"] in without]
+    worse = [i for i in ids if not with_memory[i] and without[i]]
+    better = [i for i in ids if with_memory[i] and not without[i]]
+    return (f"비교 {len(ids)}건 / 기억 때문에 틀림 {len(worse)} {worse} / 기억 덕에 맞음 {len(better)} {better}")
+
+
 async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> None:
     args = parse_args(argv)
+    if args.compare:
+        print(compare(*args.compare))
+        return
     if args.mark_leak or args.export_blind or args.import_ratings:
         await record(args, out_dir)
         return
@@ -192,7 +216,7 @@ async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> 
         if measured:
             config = {"backend": args.backend, "model": args.model, "judge_backend": judge_backend,
                       "judge_model": judge_model, "embed_model": None, "retrieval": args.retrieval,
-                      "commit": commit(), "gate": "keyword", "cases": len(cases)}
+                      "commit": commit(), "gate": "keyword", "cases": len(cases), "memory": not args.no_memory}
         if pool:
             embedder = make_embedder(args.embedder or os.environ.get("EMBEDDER", "bge-m3"))
             await embedder.embed(["준비"])  # 모델 읽는 시간이 첫 사례의 지연에 섞이지 않게
@@ -238,7 +262,7 @@ async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> 
                 extra = {}
                 if measured:
                     outcome = await evaluation.run_case(c, canon, spec, guard, meter, judge=judge, source=source,
-                                                        memory=memory, price=price)
+                                                        memory=memory, price=price, use_memory=not args.no_memory)
                     await save(outcome.rows)
                     collected += outcome.rows
                     r = outcome.result or ReactionResult(c["member"])
@@ -247,8 +271,10 @@ async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> 
                     extra = {"metrics": {metric: value for _, metric, value, _ in outcome.rows},
                              "error": outcome.error}
                 else:
+                    remembered = None if args.no_memory else c.get("remembered")
                     r = await react(backend, canon, spec, c["member"], c["seq"], c["reply"], c["context"],
-                                    gate=guard.gate(c["member"], c["seq"], c["reply"]))
+                                    gate=guard.gate(c["member"], c["seq"], c["reply"]),
+                                    recall=evaluation.recalled_fan(remembered) if remembered else None)
                     if r.error:  # react는 백엔드 오류를 던지지 않고 결과에 담는다
                         extra = {"error": r.error}
                         print(f"        오류 {r.error}")
