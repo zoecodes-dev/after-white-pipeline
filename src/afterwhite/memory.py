@@ -25,12 +25,15 @@ RECALL_FAN = 3
 CONTEXT_MAX = 200   # 팬 맥락 한 줄의 글자 수
 # ponytail: 숨김 검사에서 빠질 몫까지 20개만 본다. 낡은 기억이 이보다 많이 걸리면 덜 돌려준다.
 CANDIDATES = 20
+# 답장과 이만큼도 닮지 않은 기억은 넣지 않는다(0개여도 된다). 하한은 임베더마다 다르고, 모르는 임베더는 하한 없음
+# shortcut: bge-m3 0.55는 지어낸 예문 5쌍으로 잰 값(관련 최저 0.559, 무관 45쌍 중 8쌍 통과), 기억 넣기/빼기 평가로 다시 정한다
+MIN_SIMILARITY = {"bge-m3": 0.55}
 ELSEWHERE = "elsewhere"  # 지금 알려진 장소가 아닌 곳이라는 말
 
 # 점수 = 유사도 + 0.2×salience + 0.1×최근성, 최근성 = 1 / (1 + 마지막 사용 후 일수)
 MEMBER_SQL = """
 SELECT memory_id, content FROM member_memories
-WHERE member_id = %s AND published_seq <= %s AND embed_model = %s
+WHERE member_id = %s AND published_seq <= %s AND embed_model = %s AND 1 - (embedding <=> %s::vector) >= %s
 ORDER BY 1 - (embedding <=> %s::vector)
          + 0.1 / (1 + EXTRACT(EPOCH FROM now() - created_at) / 86400) DESC
 LIMIT %s
@@ -38,6 +41,7 @@ LIMIT %s
 FAN_SQL = """
 SELECT memory_id, content FROM fan_memories
 WHERE fan_id = %s AND member_id = %s AND embed_model = %s AND superseded_by IS NULL
+  AND 1 - (embedding <=> %s::vector) >= %s
 ORDER BY 1 - (embedding <=> %s::vector) + 0.2 * salience
          + 0.1 / (1 + EXTRACT(EPOCH FROM now() - COALESCE(last_used_at, created_at)) / 86400) DESC
 LIMIT %s
@@ -120,14 +124,15 @@ class Memory:
         # "나 기억해?"는 물음에 내용이 없어 유사도로는 아무 기억이나 걸린다. 그때는 중요·최근 순으로 꺼낸다
         [vector] = await self.embedder.embed([query])
         q, model = str(vector), self.embedder.name
+        floor = MIN_SIMILARITY.get(model, -2.0)
         async with self.pool.connection() as conn:
-            cursor = await conn.execute(MEMBER_SQL, (member_id, published_seq, model, q, CANDIDATES))
+            cursor = await conn.execute(MEMBER_SQL, (member_id, published_seq, model, q, floor, q, CANDIDATES))
             member = await self._speakable(await cursor.fetchall(), member_id, published_seq, RECALL_MEMBER)
             fan = []
             if fan_id is not None:
                 cursor = await conn.execute(
                     *((FAN_ASKED_SQL, (fan_id, member_id, model, CANDIDATES)) if asks_to_be_remembered(query)
-                      else (FAN_SQL, (fan_id, member_id, model, q, CANDIDATES))))
+                      else (FAN_SQL, (fan_id, member_id, model, q, floor, q, CANDIDATES))))
                 fan = await self._speakable(await cursor.fetchall(), member_id, published_seq, RECALL_FAN)
                 if fan:
                     await conn.execute("UPDATE fan_memories SET last_used_at = now() WHERE memory_id = ANY(%s)",

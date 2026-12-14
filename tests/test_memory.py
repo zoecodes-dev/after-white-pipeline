@@ -150,6 +150,29 @@ def test_recall_ranks_by_salience_and_recency_and_marks_use(memory_db):
         ("꼴찌",)]
 
 
+def test_recall_leaves_out_memories_too_far_from_the_reply(memory_db):
+    near, far = [1.0] + [0.0] * 1023, [0.0, 1.0] + [0.0] * 1022
+
+    class Bge:
+        name = "bge-m3"  # 하한은 임베더마다 다르다
+
+        async def embed(self, texts):
+            return [near for _ in texts]
+
+    add_fan_memory(memory_db, FAN, "가까운 기억", model="bge-m3")
+    add_fan_memory(memory_db, FAN, "먼 기억", model="bge-m3")
+    add_member_memory(memory_db, "가까운 말", model="bge-m3")
+    add_member_memory(memory_db, "먼 말", model="bge-m3")
+    for table in ("fan_memories", "member_memories"):
+        rows(memory_db, f"UPDATE {table} SET embedding = CASE WHEN content LIKE '가까운%%' THEN %s ELSE %s END::vector "
+                        "RETURNING 1", (str(near), str(far)))
+    got = use(memory_db, lambda m: m.recall("ver", 8, FAN, "질문"), embedder=Bge())
+    assert got == Recall(["가까운 말"], ["가까운 기억"])
+    # "나 기억해?"는 물음에 내용이 없어 거리를 보지 않는다
+    asked = use(memory_db, lambda m: m.recall("ver", 8, FAN, "나 기억해?"), embedder=Bge())
+    assert sorted(asked.fan) == ["가까운 기억", "먼 기억"]
+
+
 def test_remember_stores_only_what_was_sent(memory_db):
     hidden = stale_hidden(3)
 
