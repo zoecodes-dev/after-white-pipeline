@@ -80,18 +80,14 @@ def test_make_source_rejects_bad_settings(name):
         make_source(name, canon, spec)
 
 
-# 사람이 쓰는 함수 ---------------------------------------------------------------
-@pytest.mark.handwritten
 def test_rrf_sums_ranks():
     assert rrf([["a", "b", "c"], ["b", "c", "a"]]) == ["b", "a", "c"]
 
 
-@pytest.mark.handwritten
 def test_rrf_keeps_items_found_by_one_side():
     assert rrf([["a", "b"], ["b"]]) == ["b", "a"]
 
 
-@pytest.mark.handwritten
 def test_rrf_empty_input():
     assert rrf([]) == []
     assert rrf([[], []]) == []

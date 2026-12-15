@@ -1,7 +1,7 @@
 """멤버가 말해도 되는 사실 고르기.
 
 방식은 둘이고 모양이 같다: "전부 넣기"(AllFacts, 기준선)와 하이브리드 검색(HybridSearch).
-아래 "사람이 쓰는 함수" 네 개는 본문을 사람이 쓴다. 제작 층을 읽는 함수는 여기에 두지 않는다.
+제작 층을 읽는 함수는 여기에 두지 않는다.
 """
 from __future__ import annotations
 
@@ -82,7 +82,11 @@ async def keyword_search(conn, query: str, *, published_seq: int,
 
 def rrf(rankings: list[list[str]], k: int = 60) -> list[str]:
     """여러 순위를 Reciprocal Rank Fusion으로 합친다. 한쪽에만 있는 항목도 남고, 빈 입력은 빈 목록."""
-    raise NotImplementedError("사람이 쓰는 함수: rrf")
+    scores: dict[str, float] = {}
+    for ranking in rankings:
+        for i, key in enumerate(ranking, start=1):
+            scores[key] = scores.get(key, 0) + 1 / (k + i)
+    return sorted(scores, key=scores.get, reverse=True)
 
 
 async def hybrid_search(pool, embedder: Embedder, query: str, *, published_seq: int,
