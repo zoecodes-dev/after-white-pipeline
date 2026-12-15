@@ -11,6 +11,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from .canon import Audience
+from .decisions import PROMPT_DECISIONS
 from .guard import CanonViolation, Guard, rejected_block
 from .llm import Backend, complete
 
@@ -49,7 +50,7 @@ async def _draft_prompt(guard: Guard, stages: list[dict], member_id: str | None)
              await guard.clean(canon.visible_facts(Audience.FAN, last), None, last, key=lambda f: f.statement)]
     names = {s["stage_no"]: s["name"] for s in stages}
     focus = f"\n[중심 멤버] {canon.entities[member_id]['name']}" if member_id else ""
-    rejected = await guard.rejected_options()
+    rejected = await guard.rejected_options(member_id, PROMPT_DECISIONS)
     return (
         f"[멤버] {', '.join(canon.entities[m]['name'] for m in members)}{focus}\n"
         f"[이야기 단계] 1단계 {names[1]} → 2단계 {names[2]}\n"
@@ -75,7 +76,8 @@ async def draft_conti(guard: Guard, stages: list[dict], writer: Backend, judge: 
         return {"draft": draft, "attempts": state.get("attempts", 0) + 1}
 
     async def check(state: _State) -> _State:
-        found = await guard.canon_violations(state["draft"], member_id=None, published_seq=None, judge=judge)
+        found = await guard.canon_violations(state["draft"], member_id=None, published_seq=None, judge=judge,
+                                            focus=member_id)
         return {"violations": tuple(found)}
 
     def route(state: _State) -> str:

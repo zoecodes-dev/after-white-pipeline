@@ -12,12 +12,14 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 import time
 from pathlib import Path
 
 from run_eval import BACKENDS, make_backend  # 같은 scripts 폴더
 
+from afterwhite import decisions
 from afterwhite.canon import Canon
 from afterwhite.guard import Guard
 from afterwhite.llm import API_BACKENDS
@@ -45,7 +47,13 @@ async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> 
     args = ap.parse_args(argv)
 
     backend = backend_for(args.backend, args.model)  # 쓰기와 판정에 같은 백엔드
-    guard = Guard(Canon.from_dict(seed), spec)
+    canon = Canon.from_dict(seed)
+    if url := os.environ.get("DATABASE_URL"):  # 결정 로그의 원본은 DB. 없으면 seed의 초기값
+        import psycopg  # 선택 의존성
+
+        async with await psycopg.AsyncConnection.connect(url, autocommit=True) as conn:
+            canon.decisions = await decisions.load(conn) or canon.decisions
+    guard = Guard(canon, spec)
     conti = await draft_conti(guard, seed["stages"], backend, backend, member_id=args.member)
 
     result = "통과 못 함" if conti.violations else "통과"

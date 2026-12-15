@@ -141,6 +141,24 @@ def test_script_saves_the_last_draft_and_reports_failure_by_exit_code(tmp_path, 
     assert ("contradiction" in text) == bool(code)
 
 
+def test_script_reads_the_decision_log_from_the_database_when_there_is_one(tmp_path, monkeypatch, db_url):
+    import psycopg
+
+    with psycopg.connect(db_url, autocommit=True) as conn:
+        conn.execute("INSERT INTO decisions (decided_on, decision, reason, rejected) VALUES "
+                     "('2026-12-20', 'd', 'r', '[{\"option\": \"새 버린 안\", \"why_rejected\": \"이유\"}]')")
+    monkeypatch.setenv("DATABASE_URL", db_url)
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    module_spec = importlib.util.spec_from_file_location("draft_conti_script", ROOT / "scripts" / "draft_conti.py")
+    script = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(script)
+    fake = Replies("컷 1. 비 오는 거리", OK)
+    monkeypatch.setattr(script, "backend_for", lambda name, model: fake)
+    asyncio.run(script.main([], out_dir=tmp_path))
+    prompt = fake.calls[0][1]
+    assert "새 버린 안" in prompt and "날개" not in prompt  # seed가 아니라 DB의 로그다
+
+
 def loaded_after_importing(*modules):
     """새 인터프리터에서 import한 뒤 올라온 제작 쪽 모듈."""
     code = (f"import sys, {', '.join(modules)}\n"

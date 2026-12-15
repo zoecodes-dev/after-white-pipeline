@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 
+from . import decisions
 from .canon import Audience, Canon, fact_key
 from .embeddings import Embedder, make_embedder
 
@@ -85,13 +86,13 @@ async def ingest(conn, seed: dict, embedder: Embedder) -> int:
                 (f.statement, fact_ids[fact_key(f.entity_id, f.statement)], f.reveal_after_seq, embedder.name,
                  str(vector)))
 
-        # 결정 로그는 키가 없어 전부 갈아끼운다. 청크도 임베딩도 만들지 않는다.
-        await conn.execute("DELETE FROM decisions")
+        # 결정 로그는 DB가 원본이다. seed는 로그가 빌 때만 넣고, 그 뒤에 쌓인 결정은 지우지 않는다.
+        # seed는 매번 검사한다(필수 키가 빠졌으면 여기서 실패).
         for d in canon.decisions:
-            await conn.execute(
-                "INSERT INTO decisions (decided_on, decision, reason, rejected, affects) "
-                "VALUES (%s, %s, %s, %s::jsonb, %s)",
-                (d["decided_on"], d["decision"], d["reason"], _json(d.get("rejected", [])), d.get("affects", [])))
+            decisions.row(d)
+        if not await (await conn.execute("SELECT 1 FROM decisions LIMIT 1")).fetchone():
+            for d in canon.decisions:
+                await decisions.record(conn, d)
     return len(showable)
 
 

@@ -10,6 +10,7 @@ from typing import Callable, Iterable, TypeVar
 
 from .canon import Audience, Canon, excluded_by_limits, fact_key
 from .checks import filtered_hits
+from .decisions import PROMPT_DECISIONS, pick
 from .embeddings import Embedder
 from .llm import Backend, complete, json_object
 
@@ -219,24 +220,29 @@ class Guard:
             return []
         return ["checker_block" if verdict.get("block") is True else "checker_unjudged"]
 
-    async def rejected_options(self) -> list[tuple[str, str]]:
-        """결정 로그의 버린 안 (안, 버린 이유). 결정 문장·이유는 제작 전용 낱말이 섞여 있어 쓰지 않는다."""
+    async def rejected_options(self, member_id: str | None = None,
+                               limit: int | None = None) -> list[tuple[str, str]]:
+        """결정 로그의 버린 안 (안, 버린 이유). 결정 문장·이유는 제작 전용 낱말이 섞여 있어 쓰지 않는다.
+        limit을 주면 결정이 그보다 많을 때 member_id에 걸린 것부터 고른다(프롬프트용). 없으면 전부(코드 검사용)."""
         seq = self.canon.last_seq
-        options = [(r["option"], r["why_rejected"]) for d in self.canon.decisions for r in d.get("rejected", [])]
+        found = pick(self.canon.decisions, member_id, limit) if limit else self.canon.decisions
+        options = [(r["option"], r["why_rejected"]) for d in found for r in d.get("rejected", [])]
         return await self.clean(options, None, seq, key=lambda o: f"{o[0]} {o[1]}")
 
     async def canon_violations(self, text: str, *, member_id: str | None, published_seq: int | None,
-                               judge: Backend) -> list[CanonViolation]:
-        """숨은 내용은 코드로, 모순은 판정 모델로 본다. 둘 다 None이면 콘티 모드(마지막 편 기준)."""
+                               judge: Backend, focus: str | None = None) -> list[CanonViolation]:
+        """숨은 내용은 코드로, 모순은 판정 모델로 본다. 둘 다 None이면 콘티 모드(마지막 편 기준).
+        focus는 콘티의 중심 멤버로, 판정 프롬프트에 올릴 버린 안을 고르는 데만 쓴다."""
         seq = self.canon.last_seq if published_seq is None else published_seq
         hits = await self.hidden_hits(text, member_id, seq)
         if hits:  # 걸린 글은 어떤 모델에도 보내지 않는다
             return [CanonViolation("hidden", ", ".join(hits))]
         conti = member_id is None and published_seq is None
-        rejected = await self.rejected_options() if conti else []
-        # 낱말 그대로 다시 쓴 것은 코드로 잡는다. 말을 바꾼 재사용은 아래 판정 모델 몫
-        if reused := [option for option, _ in rejected if option in text]:
+        # 낱말 그대로 다시 쓴 것은 전부 코드로 잡는다. 말을 바꾼 재사용은 아래 판정 모델 몫
+        if reused := [option for option, _ in (await self.rejected_options() if conti else [])
+                      if option in text]:
             return [CanonViolation("rejected", ", ".join(reused))]
+        rejected = await self.rejected_options(focus, PROMPT_DECISIONS) if conti else []
         excluded = excluded_by_limits(self.canon, self.spec, member_id) if member_id else frozenset()
         known, unknown = [], []
         # 멤버를 넘기지 않는다: 지식 한계로 걸리면 아래의 "모르는 것" 목록이 빈다
