@@ -123,7 +123,7 @@ def with_conn(url, body):
     return asyncio.run(go())
 
 
-@pytest.mark.parametrize("which", ["vector", pytest.param("keyword", marks=pytest.mark.handwritten)])
+@pytest.mark.parametrize("which", ["vector", "keyword"])
 def test_search_respects_release_point(ingested, which):
     async def body(conn):
         for seq in range(0, 9):
@@ -136,7 +136,7 @@ def test_search_respects_release_point(ingested, which):
     with_conn(ingested, body)
 
 
-@pytest.mark.parametrize("which", ["vector", pytest.param("keyword", marks=pytest.mark.handwritten)])
+@pytest.mark.parametrize("which", ["vector", "keyword"])
 @pytest.mark.parametrize("change", [
     "UPDATE facts SET superseded_by = fact_id WHERE fact_key = %s",
     "UPDATE facts SET layer = 'production' WHERE fact_key = %s",
@@ -153,7 +153,7 @@ def test_search_filters_rows(ingested, which, change):
     with_conn(ingested, body)
 
 
-@pytest.mark.parametrize("which", ["vector", pytest.param("keyword", marks=pytest.mark.handwritten)])
+@pytest.mark.parametrize("which", ["vector", "keyword"])
 def test_search_filters_excluded_model_and_limit(ingested, which):
     target = canon.visible_facts(Audience.FAN, 8)[0]
 
@@ -162,6 +162,13 @@ def test_search_filters_excluded_model_and_limit(ingested, which):
         assert key_of(target) not in got
         assert await search(conn, which, target.statement, model="other") == []
         assert await search(conn, which, target.statement, k=1) == [key_of(target)]
+
+    with_conn(ingested, body)
+
+
+def test_keyword_search_leaves_out_facts_nothing_like_the_query(ingested):
+    async def body(conn):   # 점수 0인 사실까지 채워 주면 rrf로 합칠 때 엉뚱한 순위가 섞인다
+        assert await search(conn, "keyword", "zzzqqq xxxwww") == []
 
     with_conn(ingested, body)
 

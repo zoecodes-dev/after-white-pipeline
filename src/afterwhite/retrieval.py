@@ -84,7 +84,14 @@ async def keyword_search(conn, query: str, *, published_seq: int,
     - fact_key <> ALL(excluded)
     - chunks.embed_model = embed_model  (모델마다 청크가 따로 있어 빼면 같은 사실이 겹친다)
     """
-    raise NotImplementedError("사람이 쓰는 함수: keyword_search")
+    cursor = await conn.execute(
+        "SELECT f.fact_key FROM chunks c JOIN facts f ON f.fact_id = c.fact_id "
+        "WHERE c.reveal_after_seq <= %s AND f.layer = 'canon' AND c.scope = 'canon' "
+        "AND f.superseded_by IS NULL AND c.embed_model = %s AND f.fact_key <> ALL(%s) "
+        "AND c.content %% %s ORDER BY similarity(c.content, %s) DESC LIMIT %s",
+        (published_seq, embed_model, list(excluded), query, query, k))
+    rows = await cursor.fetchall()
+    return [row[0] for row in rows]
 
 
 def rrf(rankings: list[list[str]], k: int = 60) -> list[str]:
