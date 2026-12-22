@@ -1,0 +1,42 @@
+"""시청 화면. GET /는 HTML 한 장이고, 방송형(위드는 자기 답장과 멤버 반응만 본다)을 지킨다."""
+import re
+
+from fastapi.testclient import TestClient
+
+from test_server import SEED, app_for
+
+MEMBERS = {e["entity_id"]: e for e in SEED["entities"] if e["kind"] == "member"}
+
+
+def page():
+    response = TestClient(app_for()).get("/")   # with 없이: 수명 주기(DB)를 돌리지 않는다
+    assert response.status_code == 200 and response.headers["content-type"].startswith("text/html")
+    return response.text
+
+
+def test_page_connects_to_stream_and_replies_only():
+    html = page()
+    assert 'new EventSource("/stream")' in html
+    assert len(re.findall(r"fetch\(", html)) == 1 and 'fetch("/replies"' in html
+
+
+def test_page_lets_the_fan_pick_each_of_five_members():
+    html = page()
+    assert len(MEMBERS) == 5
+    for member_id, member in MEMBERS.items():
+        assert f'value="{member_id}"' in html and member["name"] in html
+
+
+def test_page_uses_the_canon_palette():
+    html = page().lower()
+    for color in ["#F5F3EE", "#141B33", *(m["attrs"]["color"] for m in MEMBERS.values())]:
+        assert color.lower() in html
+
+
+def test_latency_display_is_off_by_default():
+    assert re.search(r'id="latency"[^>]*\bhidden\b', page())
+
+
+def test_page_has_no_angel_imagery_and_no_production_terms():
+    html = page()
+    assert "<img" not in html and not any(w in html for w in ("날개", "후광", "production", "제작"))

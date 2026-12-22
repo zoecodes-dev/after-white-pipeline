@@ -23,7 +23,7 @@ from typing import Annotated, AsyncIterator, Literal, Mapping
 from uuid import UUID
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from . import broadcast
@@ -44,6 +44,7 @@ from .world import init_world
 log = logging.getLogger(__name__)
 
 SEED = Path(__file__).resolve().parents[2] / "seed"
+VIEWER = Path(__file__).with_name("static") / "index.html"
 KEEPALIVE_S = 15.0
 # 배포 경로는 API 키 백엔드뿐이다. 구독 로그인 CLI 백엔드는 이 표에 넣지 않는다.
 SERVER_BACKENDS = {name: (API_BACKENDS[name], key) for name, key in (
@@ -218,6 +219,10 @@ def create_app(settings: Settings | None = None, *, backend: Backend | None = No
                 await asyncio.gather(serving, return_exceptions=True)
 
     app = FastAPI(title="AFTER WHITE broadcast", version="1", lifespan=lifespan)
+
+    @app.get("/", response_class=HTMLResponse)
+    async def viewer() -> str:
+        return VIEWER.read_text(encoding="utf-8")
 
     @app.post("/replies", status_code=202)
     async def post_reply(reply: ReplyIn, request: Request) -> dict:
