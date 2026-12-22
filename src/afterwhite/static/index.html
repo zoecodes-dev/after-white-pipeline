@@ -4,35 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AFTER WHITE</title>
+<link rel="icon" href="data:,">
 <style>
-  :root { --bg: #F5F3EE; --ink: #141B33; --ver: #F2B3C3; --hyun: #8FC7CC; --otum: #F2C98C; --hiems: #CBD6E6; --anjo: #141B33; --anjo-ink: #F2E9C9; }
+  :root { --bg: #fff; --ink: #141B33; --ver: #F2B3C3; --hyun: #8FC7CC; --otum: #F2C98C; --hiems: #CBD6E6; --anjo: #141B33; --anjo-accent: #F2E9C9; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; height: 100dvh; }
   header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #141B3322; }
   header b { letter-spacing: .12em; }
   #band { font-size: 13px; opacity: .7; }
   #feed { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-  .row { display: flex; flex-direction: column; max-width: 80%; }
+  .row { display: flex; flex-direction: column; max-width: 80%; --c: #DCE3EE; }
   .row small { font-size: 12px; opacity: .65; margin: 0 8px 2px; }
-  .bubble { padding: 8px 14px; border-radius: 18px; white-space: pre-wrap; word-break: break-word; }
   .row.member { align-self: flex-start; }
   .row.me { align-self: flex-end; align-items: flex-end; }
-  .row.me .bubble { background: #fff; border: 1px solid #141B3333; }
   .row.note { align-self: center; font-size: 13px; opacity: .7; }
-  .ver .bubble { background: var(--ver); } .hyun .bubble { background: var(--hyun); }
-  .otum .bubble { background: var(--otum); } .hiems .bubble { background: var(--hiems); }
-  .anjo .bubble { background: var(--anjo); color: var(--anjo-ink); }
+  /* 맑은 유리알: 정본 색의 채도를 살린 반투명(위는 투명, 아래는 짙게), 위쪽 하이라이트, 안쪽 가장자리 빛, 색이 번지는 그림자 */
+  .bubble { --tint: oklch(from var(--c) l calc(c * 1.35) h); position: relative; isolation: isolate;
+    padding: 8px 14px; border-radius: 18px; white-space: pre-wrap; word-break: break-word;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--tint) 34%, transparent), color-mix(in srgb, var(--tint) 74%, transparent));
+    border: 1px solid color-mix(in srgb, color-mix(in srgb, var(--tint), #000 var(--edge, 0%)) 65%, transparent);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.95), inset 0 -6px 10px rgba(255,255,255,.5), 0 3px 8px color-mix(in srgb, var(--tint) 32%, transparent); }
+  .bubble::before { content: ""; position: absolute; z-index: -1; left: 6%; right: 6%; top: 2px; height: 46%;
+    border-radius: 16px 16px 60% 60% / 16px 16px 100% 100%; background: linear-gradient(to bottom, rgba(255,255,255,.85), rgba(255,255,255,.05)); }
+  /* 꼬리는 모든 말풍선에 달고, 이름만 연속된 말풍선(.cont)에서 뺀다. 몸통과 겹치지 않게 바깥에만 둔다 */
+  .row.member .bubble { border-bottom-left-radius: 4px; }
+  .row.me .bubble { border-bottom-right-radius: 4px; }
+  .row.me .bubble { --tint: #E3EAF4; }   /* 채도 보정을 끄고 거의 투명한 유리로. 보정하면 분홍빛이 돈다 */
+  .bubble::after { content: ""; position: absolute; bottom: 0; width: 7px; height: 10px; background: color-mix(in srgb, var(--tint) 60%, #fff); }
+  .row.member .bubble::after { left: -6px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+  .row.me .bubble::after { right: -6px; clip-path: polygon(0 0, 100% 100%, 0 100%); }
+  /* 멤버 색은 정본 그대로. 안주는 정본의 보조색(크림)을 바탕으로 한다 */
+  .row.ver { --c: var(--ver); } .row.hyun { --c: var(--hyun); } .row.otum { --c: var(--otum); } .row.hiems { --c: var(--hiems); }
+  .row.anjo { --c: var(--anjo-accent); --edge: 24%; }   /* 연한 크림이라 테두리만 어둡게 해 샴페인빛으로 */
   form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid #141B3322; }
   select, input, button { font: inherit; color: inherit; padding: 8px 10px; border-radius: 12px; border: 1px solid #141B3340; background: #fff; }
   input { flex: 1; min-width: 0; }
   button { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   #latency { position: fixed; right: 8px; bottom: 76px; font-size: 12px; background: var(--ink); color: var(--bg); padding: 2px 8px; border-radius: 8px; }
   #latency[hidden] { display: none; }
-  label.tiny { position: fixed; right: 8px; bottom: 4px; font-size: 11px; opacity: .5; }
+  label.tiny { font-size: 11px; opacity: .5; margin-left: 10px; }
 </style>
 </head>
 <body>
-<header><b>AFTER WHITE</b><span id="band"></span></header>
+<header><b>AFTER WHITE</b><span><span id="band"></span><label class="tiny"><input type="checkbox" id="show-latency"> 지연 표시</label></span></header>
 <main id="feed" aria-live="polite"></main>
 <form id="send">
   <select id="to" aria-label="누구에게">
@@ -46,7 +60,6 @@
   <button>보내기</button>
 </form>
 <div id="latency" hidden></div>
-<label class="tiny"><input type="checkbox" id="show-latency"> 지연 표시</label>
 <script>
 const NAMES = { ver: "베르", hyun: "현", otum: "오툼", hiems: "히엠", anjo: "안주" };
 const feed = document.getElementById("feed"), latency = document.getElementById("latency");
@@ -54,9 +67,11 @@ const fanId = localStorage.fanId || (localStorage.fanId = crypto.randomUUID());
 let sentAt = null;   // 보낸 뒤 첫 멤버 메시지까지 걸린 시간을 재는 시작점
 
 function add(kind, who, text) {
-  const row = document.createElement("div");
-  row.className = `row ${kind} ${who || ""}`;
-  if (kind === "member") { const s = document.createElement("small"); s.textContent = NAMES[who] || who; row.append(s); }
+  const row = document.createElement("div"), key = kind + who;
+  const cont = feed.lastElementChild?.dataset.k === key;   // 같은 사람이 이어서 말하면 이름을 뺀다
+  row.className = `row ${kind} ${who || ""}${cont ? " cont" : ""}`;
+  row.dataset.k = key;
+  if (kind === "member" && !cont) { const s = document.createElement("small"); s.textContent = NAMES[who] || who; row.append(s); }
   const b = document.createElement("div"); b.className = "bubble"; b.textContent = text; row.append(b);
   feed.append(row); feed.scrollTop = feed.scrollHeight;
 }

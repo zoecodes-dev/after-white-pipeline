@@ -27,9 +27,9 @@ def test_page_lets_the_fan_pick_each_of_five_members():
         assert f'value="{member_id}"' in html and member["name"] in html
 
 
-def test_page_uses_the_canon_palette():
+def test_page_uses_the_canon_palette():   # 바탕은 흰색(사람이 정함). 멤버 색과 글자색만 정본을 따른다
     html = page().lower()
-    for color in ["#F5F3EE", "#141B33", *(m["attrs"]["color"] for m in MEMBERS.values())]:
+    for color in ["#141B33", *(m["attrs"]["color"] for m in MEMBERS.values())]:
         assert color.lower() in html
 
 
