@@ -1,5 +1,6 @@
 """검색 시험. `handwritten` 표시는 사람이 함수 본문을 쓴 뒤 지운다."""
 import asyncio
+import time
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -173,6 +174,29 @@ def test_keyword_search_leaves_out_facts_nothing_like_the_query(ingested):
     with_conn(ingested, body)
 
 
+def test_hybrid_search_runs_both_searches_at_the_same_time(monkeypatch):
+    from afterwhite import retrieval
+
+    async def slow(*args, **kwargs):   # 0.2초 걸리는 가짜 검색 둘
+        await asyncio.sleep(0.2)
+        return ["a"]
+
+    class Pool:
+        @asynccontextmanager
+        async def connection(self):
+            yield None
+
+    monkeypatch.setattr(retrieval, "vector_search", slow)
+    monkeypatch.setattr(retrieval, "keyword_search", slow)
+
+    async def go():
+        started = time.perf_counter()
+        await hybrid_search(Pool(), FakeEmbedder(), "질문", published_seq=8, excluded=frozenset())
+        return time.perf_counter() - started
+
+    assert asyncio.run(go()) < 0.35   # 차례로 하면 0.4초 이상
+
+
 class _CountingPool:
     def __init__(self, pool):
         self.pool, self.now, self.peak = pool, 0, 0
@@ -188,7 +212,6 @@ class _CountingPool:
                 self.now -= 1
 
 
-@pytest.mark.handwritten
 def test_hybrid_search_uses_two_connections_and_returns_k(ingested):
     from psycopg_pool import AsyncConnectionPool
 

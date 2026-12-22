@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Protocol
 
 from .canon import Canon, excluded_by_limits, fact_key, speakable_facts
@@ -110,4 +111,9 @@ async def hybrid_search(pool, embedder: Embedder, query: str, *, published_seq: 
     한 연결로는 동시에 질의할 수 없으므로 pool에서 연결 두 개를 쓴다.
     embed_model에는 embedder.name을 넘긴다. 두 검색의 WHERE 조건은 각 함수 설명을 따른다.
     """
-    raise NotImplementedError("사람이 쓰는 함수: hybrid_search")
+    [qvec] = await embedder.embed([query])
+    kwargs = {"published_seq": published_seq, "excluded": excluded, "embed_model": embedder.name, "k": k}
+    async with pool.connection() as vector_conn, pool.connection() as keyword_conn:
+        by_vector, by_keyword = await asyncio.gather(
+            vector_search(vector_conn, qvec, **kwargs), keyword_search(keyword_conn, query, **kwargs))
+    return rrf([by_vector, by_keyword])[:k]
