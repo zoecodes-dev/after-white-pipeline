@@ -62,7 +62,14 @@ async def vector_search(conn, qvec: list[float], *, published_seq: int,
     - fact_key <> ALL(excluded)
     - chunks.embed_model = embed_model  (조건 없이 벡터를 비교하지 않는다)
     """
-    raise NotImplementedError("사람이 쓰는 함수: vector_search")
+    cursor = await conn.execute(
+        "SELECT f.fact_key FROM chunks c JOIN facts f ON f.fact_id = c.fact_id "
+        "WHERE c.reveal_after_seq <= %s AND f.layer = 'canon' AND c.scope = 'canon' "
+        "AND f.superseded_by IS NULL AND c.embed_model = %s AND f.fact_key <> ALL(%s) "
+        "ORDER BY c.embedding <=> %s::vector LIMIT %s",
+        (published_seq, embed_model, list(excluded), str(qvec), k))
+    rows = await cursor.fetchall()
+    return [row[0] for row in rows]
 
 
 async def keyword_search(conn, query: str, *, published_seq: int,

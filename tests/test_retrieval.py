@@ -123,8 +123,7 @@ def with_conn(url, body):
     return asyncio.run(go())
 
 
-@pytest.mark.handwritten
-@pytest.mark.parametrize("which", ["vector", "keyword"])
+@pytest.mark.parametrize("which", ["vector", pytest.param("keyword", marks=pytest.mark.handwritten)])
 def test_search_respects_release_point(ingested, which):
     async def body(conn):
         for seq in range(0, 9):
@@ -137,8 +136,7 @@ def test_search_respects_release_point(ingested, which):
     with_conn(ingested, body)
 
 
-@pytest.mark.handwritten
-@pytest.mark.parametrize("which", ["vector", "keyword"])
+@pytest.mark.parametrize("which", ["vector", pytest.param("keyword", marks=pytest.mark.handwritten)])
 @pytest.mark.parametrize("change", [
     "UPDATE facts SET superseded_by = fact_id WHERE fact_key = %s",
     "UPDATE facts SET layer = 'production' WHERE fact_key = %s",
@@ -155,8 +153,7 @@ def test_search_filters_rows(ingested, which, change):
     with_conn(ingested, body)
 
 
-@pytest.mark.handwritten
-@pytest.mark.parametrize("which", ["vector", "keyword"])
+@pytest.mark.parametrize("which", ["vector", pytest.param("keyword", marks=pytest.mark.handwritten)])
 def test_search_filters_excluded_model_and_limit(ingested, which):
     target = canon.visible_facts(Audience.FAN, 8)[0]
 
