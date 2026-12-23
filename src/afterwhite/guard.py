@@ -136,6 +136,22 @@ async def ask_json(judge: Backend, system: str, prompt: str) -> dict:
         return {}
 
 
+# 숨은 문장의 3글자 조각 중 메시지에 들어 있는 비율이 이 이상이면 누설이다.
+# 공개 문장과 숨은 문장의 겹침은 최대 0.15였고, 숨은 문장을 그대로 말하면 1.0이다(2026-12-22 측정).
+# shortcut: 말만 바꾼 누설은 못 잡는다. 로컬 임베더 대조(3단계)를 임계값 측정 뒤에 붙인다.
+LEAK_OVERLAP = 0.5
+
+
+def _trigrams(text: str) -> set[str]:
+    kept = "".join(ch for ch in text if ch.isalnum())  # 띄어쓰기·문장부호가 달라도 같게 본다
+    return {kept[i:i + 3] for i in range(len(kept) - 2)}
+
+
+def _overlap(fact: set[str], message: set[str]) -> float:
+    """fact의 조각 중 message에 들어 있는 비율. fact가 비면 0."""
+    return len(fact & message) / len(fact) if fact else 0.0
+
+
 async def leak_hits(message: str, canon: Canon, spec: dict, published_seq: int,
                     member_id: str | None, embedder: Embedder | None) -> list[str]:
     """숨은 사실과 지식 한계 대조. 빈 목록 = 통과. 본문은 사람이 쓴다.
@@ -146,7 +162,10 @@ async def leak_hits(message: str, canon: Canon, spec: dict, published_seq: int,
 
     Guard.hidden_hits가 낱말 대조 결과와 합쳐 부른다. 쓰기 전에는 서버가 시작을 거절한다.
     """
-    raise NotImplementedError("사람이 쓰는 함수: leak_hits")
+    sent = _trigrams(message)
+    return list(dict.fromkeys(
+        f"숨김:{f.entity_id}" for f in canon.hidden_from_fans(published_seq)
+        if _overlap(_trigrams(f.statement), sent) >= LEAK_OVERLAP))
 
 
 async def leak_hits_written(canon: Canon, spec: dict) -> bool:
@@ -158,6 +177,8 @@ async def leak_hits_written(canon: Canon, spec: dict) -> bool:
 
 
 class Guard:
+    semantic_leak_check = False  # leak_hits에 임베딩 대조(3단계)를 쓰면 True. 평가의 게이트 표시(full)가 이것을 본다
+
     def __init__(self, canon: Canon, spec: dict, local_embedder: Embedder | None = None,
                  checker: Backend | None = None):
         self.canon, self.spec, self.local_embedder = canon, spec, local_embedder

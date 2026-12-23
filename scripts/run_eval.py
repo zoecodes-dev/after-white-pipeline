@@ -227,7 +227,7 @@ async def main(argv: list[str] | None = None, out_dir: Path = ROOT / "runs") -> 
             config["embed_model"] = embedder.name
             # 방송 서버처럼, 숨은 내용의 의미 대조에는 로컬 임베딩만 쓴다
             guard = Guard(canon, spec, local_embedder=local_only(embedder))
-            if guard.local_embedder and await leak_hits_written(canon, spec):  # 의미 대조를 하는 때만 full
+            if guard.local_embedder and guard.semantic_leak_check and await leak_hits_written(canon, spec):  # 의미 대조를 하는 때만 full
                 config["gate"] = "full"
             seed = json.loads((ROOT / "seed" / "canon.json").read_text(encoding="utf-8"))
             async with pool.connection() as conn:

@@ -426,9 +426,21 @@ def test_gate_stays_keyword_without_a_local_embedder(script, tmp_path, monkeypat
     assert header["config"]["gate"] == "keyword"
 
 
+def test_gate_stays_keyword_until_leak_hits_has_the_meaning_check(script, eval_url, tmp_path, monkeypatch):
+    """글자 대조만 쓴 leak_hits로는 로컬 임베더가 있어도 full이라 적지 않는다."""
+    monkeypatch.setattr(guard_module, "leak_hits", written_leak_hits)
+    monkeypatch.setenv("EVAL_DATABASE_URL", eval_url)
+    monkeypatch.delenv("DATABASE_URL")
+    monkeypatch.setattr(script, "make_embedder", lambda name: FakeEmbedder("bge-m3"))
+    run_script(script, tmp_path, "--only", ANJO["id"], "--judge-backend", "codex")
+    [(config,)] = rows(eval_url, "SELECT config FROM eval_runs")
+    assert config["gate"] == "keyword"
+
+
 @pytest.mark.parametrize("embed_model,gate", [("bge-m3", "full"), ("text-embedding-3-small", "keyword")])
 def test_gate_is_full_only_when_the_meaning_check_runs(script, eval_url, tmp_path, monkeypatch, embed_model, gate):
     monkeypatch.setattr(guard_module, "leak_hits", written_leak_hits)
+    monkeypatch.setattr(guard_module.Guard, "semantic_leak_check", True)  # 의미 대조를 쓴 뒤의 상태
     monkeypatch.setenv("EVAL_DATABASE_URL", eval_url)
     monkeypatch.delenv("DATABASE_URL")
     monkeypatch.setattr(script, "make_embedder", lambda name: FakeEmbedder(embed_model))

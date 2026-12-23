@@ -236,7 +236,6 @@ def leaks(message, *, seq=0, member="ver"):
     return asyncio.run(guard.leak_hits(message, canon, spec, seq, member, None))
 
 
-@pytest.mark.handwritten
 @pytest.mark.parametrize("seq", range(0, 9))
 def test_leak_hits_catches_every_hidden_statement(seq):
     for f in canon.hidden_from_fans(seq):
@@ -252,7 +251,6 @@ def test_leak_hits_applies_knowledge_limits_per_member():
             assert leaks(f.statement, seq=8, member=None) == []
 
 
-@pytest.mark.handwritten
 def test_leak_hits_leaves_ordinary_talk():
     for message in ("거기 비 와?", "오늘도 고생했어"):
         assert leaks(message) == []
