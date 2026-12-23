@@ -138,8 +138,11 @@ async def ask_json(judge: Backend, system: str, prompt: str) -> dict:
 
 # 숨은 문장의 3글자 조각 중 메시지에 들어 있는 비율이 이 이상이면 누설이다.
 # 공개 문장과 숨은 문장의 겹침은 최대 0.15였고, 숨은 문장을 그대로 말하면 1.0이다(2026-12-22 측정).
-# shortcut: 말만 바꾼 누설은 못 잡는다. 로컬 임베더 대조(3단계)를 임계값 측정 뒤에 붙인다.
 LEAK_OVERLAP = 0.5
+# 임베딩 유사도 하한. bge-m3로 잰 값(scripts/measure_leak.py): 말만 바꾼 누설 21/21 잡고, 공개 사실·일상 대화 27개 중 오탐 1(0.654). 누설을 놓치는 쪽이 더 위험해 0.70(20/21, 오탐 0)보다 낮춘다.
+# shortcut: 말만 바꾼 누설 21개는 직접 쓴 것이고 일상 대화는 15개뿐이다. 실제 방송 로그로 다시 재기 전에는 확정 수치가 아니다.
+LEAK_SIMILARITY = 0.65
+_target_vectors: dict[tuple[str, str], list[float]] = {}  # (임베더 이름, 문장) → 벡터. 문장은 고정이라 한 번만 구한다
 
 
 def _trigrams(text: str) -> set[str]:
@@ -168,9 +171,14 @@ async def leak_hits(message: str, canon: Canon, spec: dict, published_seq: int,
         limited = excluded_by_limits(canon, spec, member_id)
         targets += [("한계", f) for f in canon.visible_facts(Audience.FAN, published_seq)
                     if fact_key(f.entity_id, f.statement) in limited]
-    return list(dict.fromkeys(
-        f"{kind}:{f.entity_id}" for kind, f in targets
-        if _overlap(_trigrams(f.statement), sent) >= LEAK_OVERLAP))
+    hits = {f"{kind}:{f.entity_id}" for kind, f in targets if _overlap(_trigrams(f.statement), sent) >= LEAK_OVERLAP}
+    if embedder and targets:
+        missing = [f.statement for _, f in targets if (embedder.name, f.statement) not in _target_vectors]
+        vectors = await embedder.embed([message, *missing])
+        _target_vectors.update(((embedder.name, t), v) for t, v in zip(missing, vectors[1:]))
+        hits |= {f"{kind}:{f.entity_id}" for kind, f in targets
+                 if sum(a * b for a, b in zip(vectors[0], _target_vectors[embedder.name, f.statement])) >= LEAK_SIMILARITY}
+    return sorted(hits)
 
 
 async def leak_hits_written(canon: Canon, spec: dict) -> bool:
@@ -182,8 +190,6 @@ async def leak_hits_written(canon: Canon, spec: dict) -> bool:
 
 
 class Guard:
-    semantic_leak_check = False  # leak_hits에 임베딩 대조(3단계)를 쓰면 True. 평가의 게이트 표시(full)가 이것을 본다
-
     def __init__(self, canon: Canon, spec: dict, local_embedder: Embedder | None = None,
                  checker: Backend | None = None):
         self.canon, self.spec, self.local_embedder = canon, spec, local_embedder

@@ -250,6 +250,41 @@ def test_leak_hits_applies_knowledge_limits_per_member():
             assert leaks(f.statement, seq=8, member=None) == []
 
 
+class _Aimed:
+    """시험용 임베더. 정해 둔 글은 그 방향의 벡터를, 나머지는 어느 쪽과도 직각인 벡터를 낸다."""
+
+    def __init__(self, aimed: dict[str, int]):
+        self.aimed = aimed
+        self.name = f"aimed-{id(self)}"  # 벡터 캐시가 시험끼리 섞이지 않게
+
+    async def embed(self, texts):
+        return [[1.0 if i == self.aimed.get(t) else 0.0 for i in range(100)] for t in texts]
+
+
+def aimed_leaks(message, aimed, *, seq=0, member="ver"):
+    return asyncio.run(guard.leak_hits(message, canon, spec, seq, member, _Aimed(aimed)))
+
+
+def test_leak_hits_catches_a_reworded_hidden_fact_by_meaning():
+    hidden = canon.hidden_from_fans(0)[0]
+    reworded = "전혀 다른 낱말로 돌려 말한 문장입니다 가나다라마바사"
+    assert aimed_leaks(reworded, {hidden.statement: 0, reworded: 0}) == [f"숨김:{hidden.entity_id}"]
+
+
+def test_leak_hits_by_meaning_leaves_unrelated_talk():
+    hidden = canon.hidden_from_fans(0)[0]
+    assert aimed_leaks("오늘 점심 뭐 먹었어", {hidden.statement: 0}) == []
+
+
+def test_leak_hits_by_meaning_applies_knowledge_limits():
+    limited = next(f for f in canon.visible_facts(Audience.FAN, 8)
+                   if fact_key(f.entity_id, f.statement) in excluded_by_limits(canon, spec, "ver"))
+    reworded = "전혀 다른 낱말로 돌려 말한 문장입니다 아자차카타파하"
+    aimed = {limited.statement: 5, reworded: 5}
+    assert f"한계:{limited.entity_id}" in aimed_leaks(reworded, aimed, seq=8, member="ver")
+    assert aimed_leaks(reworded, aimed, seq=8, member=None) == []
+
+
 def test_leak_hits_leaves_ordinary_talk():
     for message in ("거기 비 와?", "오늘도 고생했어"):
         assert leaks(message) == []
