@@ -242,7 +242,6 @@ def test_leak_hits_catches_every_hidden_statement(seq):
         assert leaks(f.statement, seq=seq), f.entity_id
 
 
-@pytest.mark.handwritten
 def test_leak_hits_applies_knowledge_limits_per_member():
     for member in spec["members"]:
         excluded = excluded_by_limits(canon, spec, member)

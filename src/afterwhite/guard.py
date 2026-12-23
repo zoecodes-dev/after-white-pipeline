@@ -163,8 +163,13 @@ async def leak_hits(message: str, canon: Canon, spec: dict, published_seq: int,
     Guard.hidden_hits가 낱말 대조 결과와 합쳐 부른다. 쓰기 전에는 서버가 시작을 거절한다.
     """
     sent = _trigrams(message)
+    targets = [("숨김", f) for f in canon.hidden_from_fans(published_seq)]
+    if member_id:  # 멤버를 모르면 한계를 적용할 수 없다
+        limited = excluded_by_limits(canon, spec, member_id)
+        targets += [("한계", f) for f in canon.visible_facts(Audience.FAN, published_seq)
+                    if fact_key(f.entity_id, f.statement) in limited]
     return list(dict.fromkeys(
-        f"숨김:{f.entity_id}" for f in canon.hidden_from_fans(published_seq)
+        f"{kind}:{f.entity_id}" for kind, f in targets
         if _overlap(_trigrams(f.statement), sent) >= LEAK_OVERLAP))
 
 
