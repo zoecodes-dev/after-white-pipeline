@@ -480,3 +480,10 @@ def test_card_separates_calling_a_member_from_talking_about_one(canon, spec, mem
 ])
 def test_calling_form_used_as_a_name_is_a_violation(spec, member, text, hit):
     assert any(v.code == "vocative_as_name" for v in check(member, text, spec)) is hit
+
+
+def test_hyun_asks_with_a_question_mark(canon, spec):
+    """회귀: "오늘 물은 마셨어요."처럼 물음에도 마침표를 썼다. 매 턴 넣는 짧은 카드에도 있어야 한다."""
+    assert "물을 때는 물음표" in system_card(canon, spec, "hyun", 4)
+    assert "물을 때는 물음표" in turn_reminder(spec, "hyun")
+    assert not any(v.code == "punctuation" for v in check("hyun", "오늘 물은 마셨어요?", spec))
