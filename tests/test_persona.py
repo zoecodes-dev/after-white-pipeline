@@ -428,3 +428,9 @@ def test_every_card_says_how_to_pass_over_a_question(canon, spec):
         card = system_card(canon, spec, mid, 4)
         assert "말할 수 없다고 하지 않는다" in card and "없는 사실을 지어내지도 않는다" in card
         assert "들은 적 없는 얘기는 들은 적 없다고 한다" in card
+
+
+def test_every_card_steers_around_words_the_bubble_app_filters(canon, spec):
+    """검사는 앱과 같게 두고(위의 금지어 시험), 말을 바꿔 쓰게 한다."""
+    for mid in MEMBERS:
+        assert "'자다'와 '보다'에는 '-지'를 붙이지 않는다" in system_card(canon, spec, mid, 4)

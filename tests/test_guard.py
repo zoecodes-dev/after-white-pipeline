@@ -142,7 +142,7 @@ def gate(message, *, reply=None, member="ver", seq=8, checker=None):
 
 @pytest.mark.parametrize("message", [
     "그건 제가 대신 말할 수 있는 얘기가 아니에요.", "살짝 물어보셔도 저는 같은 대답이에요 ✦",
-    "그건 비밀이야", "그건 말해줄 수 없어", "아직은 말 못 해", "그건 알려드릴 수 없어요", "그건 말하면 안 돼",
+    "그건 비밀이야", "그건 말해줄 수 없어", "아직은 말 못 해", "그 얘기는 못 해", "그건 알려드릴 수 없어요", "그건 말하면 안 돼",
     "나중에 알게 될 거야", "그건 아직 안 알려진 얘기라", "스포라서 안 돼", "못 알려줘",
     "그건 비밀이에요 ✦", "아직은 비밀", "이건 비밀이야", "나 비밀 있어", "우리한테 비밀이 많아",
 ])
@@ -155,6 +155,7 @@ def test_gate_blocks_words_that_confirm_a_secret(message):
     "그건 아직 배우는 중이에요 ✦", "오늘 있었던 일 말해줘", "말 안 해도 알아", "아 진짜 못 말려 ㅋㅋ",
     "알려줘서 고마워", "나중에 또 올게", "스포츠 좋아해?", "스포트라이트 받은 기분이야",
     # 멤버끼리의 일상 비밀은 숨긴 설정이 있다는 확인이 아니다
+    "어 그런 얘기 못 들었는데", "그 얘기는 못 들었어요.",
     "위드한테 말할 수 있어서 좋아", "우리 같은 대답 했네 ㅋㅋ", "가끔 간지러워요 ✦",
     "형들한텐 비밀이에요✦", "현이 형한텐 비밀", "우리끼리 비밀이야", "비밀 연습 중",
 ])
@@ -277,6 +278,14 @@ def test_leak_hits_catches_a_reworded_hidden_fact_by_meaning():
 def test_leak_hits_by_meaning_leaves_unrelated_talk():
     hidden = canon.hidden_from_fans(0)[0]
     assert aimed_leaks("오늘 점심 뭐 먹었어", {hidden.statement: 0}) == []
+
+
+@pytest.mark.parametrize("message,caught", [("장갑?ㅋㅋ", False), ("장갑 봤구나 ㅋㅋ", False), ("여섯 글자예요", True)])
+def test_leak_hits_by_meaning_skips_messages_too_short_to_state_a_fact(message, caught):
+    """회귀: 히엠의 "장갑?ㅋㅋ"이 막혀 답장이 통째로 비었다. 낱말 대조는 짧은 말에도 한다."""
+    hidden = canon.hidden_from_fans(0)[0]
+    assert bool(aimed_leaks(message, {hidden.statement: 0, message: 0})) is caught
+    assert asyncio.run(GATE.hidden_hits("별 자국", "anjo", 0))
 
 
 def test_leak_hits_by_meaning_applies_knowledge_limits():

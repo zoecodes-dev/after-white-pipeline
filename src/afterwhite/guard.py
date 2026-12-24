@@ -76,7 +76,7 @@ SECRET_HINT = re.compile(
     r"|(?:말|얘기|이야기|알려|대답|가르쳐)[^.?!…,]{0,8}수(?:가|는)?\s*없"
     r"|(?:말|얘기|이야기|알려|대답|가르쳐)[^.?!…,]{0,8}수\s*있는\s*(?:얘기|이야기|말|게|거|것)[^.?!…,]{0,2}\s*아니"
     r"|같은\s*대답(?:이에요|이야|뿐|만)"
-    r"|(?:말|얘기|알려|대답)(?:은|을|를)?\s*(?:해)?\s*(?:줄|드릴)?\s*못"
+    r"|(?:말|얘기|알려|대답)(?:은|는|을|를)?\s*(?:해)?\s*(?:줄|드릴)?\s*못(?!\s*들)"
     r"|못\s*(?:말해|말씀|알려|얘기해)"
     r"|(?:말|알려|얘기)[^.?!…,]{0,6}면\s*안\s*(?:돼|되|됨|된)"
     r"|(?:나중에|언젠가|곧)\s*(?:다\s*)?(?:알게\s*(?:될|돼)|알려\s*(?:줄|드릴))"
@@ -144,6 +144,8 @@ LEAK_OVERLAP = 0.5
 # 임베딩 유사도 하한. bge-m3로 잰 값(scripts/measure_leak.py): 말만 바꾼 누설 21/21 잡고, 공개 사실·일상 대화 27개 중 오탐 1(0.654). 누설을 놓치는 쪽이 더 위험해 0.70(20/21, 오탐 0)보다 낮춘다.
 # shortcut: 말만 바꾼 누설 21개는 직접 쓴 것이고 일상 대화는 15개뿐이다. 실제 방송 로그로 다시 재기 전에는 확정 수치가 아니다.
 LEAK_SIMILARITY = 0.65
+# 이보다 짧은 말은 의미 대조를 하지 않는다. 낱말 하나("장갑?ㅋㅋ")는 사실을 말하지 않는데도 같은 낱말의 숨은 사실과 0.65를 넘는다.
+LEAK_MIN_LETTERS = 6
 _target_vectors: dict[tuple[str, str], list[float]] = {}  # (임베더 이름, 문장) → 벡터. 문장은 고정이라 한 번만 구한다
 
 
@@ -174,7 +176,8 @@ async def leak_hits(message: str, canon: Canon, spec: dict, published_seq: int,
         targets += [("한계", f) for f in canon.visible_facts(Audience.FAN, published_seq)
                     if fact_key(f.entity_id, f.statement) in limited]
     hits = {f"{kind}:{f.entity_id}" for kind, f in targets if _overlap(_trigrams(f.statement), sent) >= LEAK_OVERLAP}
-    if embedder and targets:
+    letters = sum(ch.isalnum() and ch not in "ㅋㅎㅠㅜ" for ch in message)
+    if embedder and targets and letters >= LEAK_MIN_LETTERS:
         missing = [f.statement for _, f in targets if (embedder.name, f.statement) not in _target_vectors]
         vectors = await embedder.embed([message, *missing])
         _target_vectors.update(((embedder.name, t), v) for t, v in zip(missing, vectors[1:]))
