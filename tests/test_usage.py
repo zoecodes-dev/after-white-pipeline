@@ -3,6 +3,8 @@ import asyncio
 import inspect
 from types import SimpleNamespace as NS
 
+import pytest
+
 from afterwhite import llm
 from afterwhite.persona import Card
 from afterwhite.llm import AnthropicAPIBackend, FakeBackend, GeminiAPIBackend, OpenAIAPIBackend, Usage
@@ -96,6 +98,21 @@ def test_anthropic_caches_a_plain_string_whole():
     usage = NS(input_tokens=1, output_tokens=1, cache_creation_input_tokens=0, cache_read_input_tokens=0)
     asyncio.run(anext_all(AnthropicAPIBackend("m", client=anthropic_client(usage, sent)).stream("카드", "답장")))
     assert sent["system"] == [{"type": "text", "text": "카드", "cache_control": {"type": "ephemeral"}}]
+
+
+@pytest.mark.parametrize("model,thinking", [
+    ("claude-sonnet-5-5", {"type": "between_tools"}),  # 이 모델은 disabled를 400으로 거절한다
+    ("claude-haiku-5-5", {"type": "disabled"}),
+    ("claude-opus-5-5", None),  # 끌 수 없는 모델에는 보내지 않는다(보내면 400)
+    ("claude-haiku-4-5", None),  # 원래 생각하지 않는 모델
+])
+def test_anthropic_turns_thinking_off_where_the_model_allows(model, thinking):
+    """생각 토큰도 max_tokens에 들어가 답장이 잘린다."""
+    sent = {}
+    usage = NS(input_tokens=1, output_tokens=1, cache_creation_input_tokens=0, cache_read_input_tokens=0)
+    run(AnthropicAPIBackend(model, client=anthropic_client(usage, sent)))
+    assert sent.get("thinking") == thinking
+    assert ("thinking" in sent) == (thinking is not None)
 
 
 async def anext_all(stream):

@@ -352,6 +352,11 @@ def parse_agy_json_line(line: str) -> tuple[str, str | None]:
     return "", None
 
 
+# 생각이 기본으로 켜진 모델과 끄는 값. 생각 토큰도 max_tokens에 들어가 답장이 잘리고 첫 조각이 늦는다.
+# shortcut: 표에 없는 모델은 기본값대로 둔다. 생각을 끌 수 없는 모델(Opus 5.5, Fable)을 쓰게 되면 max_tokens를 올린다
+THINKING_OFF = {"claude-sonnet-5-5": {"type": "between_tools"}, "claude-haiku-5-5": {"type": "disabled"}}
+
+
 class AnthropicAPIBackend:
     name = "anthropic-api"
 
@@ -364,12 +369,14 @@ class AnthropicAPIBackend:
         self.max_tokens = max_tokens
 
     async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
+        thinking = THINKING_OFF.get(self.model)
         async with self.client.messages.stream(
             model=self.model,
             max_tokens=self.max_tokens,
             # 카드의 고정부(fixed_len까지)만 프롬프트 캐시에 올린다. 검색이 바꾸는 사실은 캐시 뒤에 붙는다
             system=_system_blocks(system),
             messages=[{"role": "user", "content": prompt}],
+            **({"thinking": thinking} if thinking else {}),
         ) as s:
             async for text in s.text_stream:
                 yield text
