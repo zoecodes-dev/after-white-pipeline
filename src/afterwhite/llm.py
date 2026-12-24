@@ -29,8 +29,10 @@ from typing import AsyncIterator, Callable, Protocol, TextIO
 
 @dataclass(frozen=True)
 class Usage:
-    input_tokens: int
+    input_tokens: int  # 캐시에서 읽고 쓴 몫을 포함한다
     output_tokens: int
+    cache_read: int = 0
+    cache_write: int = 0
 
 
 OnUsage = Callable[[Usage], None]
@@ -362,8 +364,8 @@ class AnthropicAPIBackend:
         async with self.client.messages.stream(
             model=self.model,
             max_tokens=self.max_tokens,
-            # 시스템 카드는 (멤버, 공개 시점)마다 고정이라 프롬프트 캐시에 올린다
-            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+            # 카드의 고정부(fixed_len까지)만 프롬프트 캐시에 올린다. 검색이 바꾸는 사실은 캐시 뒤에 붙는다
+            system=_system_blocks(system),
             messages=[{"role": "user", "content": prompt}],
         ) as s:
             async for text in s.text_stream:
@@ -371,8 +373,16 @@ class AnthropicAPIBackend:
             if on_usage:
                 u = (await s.get_final_message()).usage
                 # input_tokens에는 캐시에 쓰고 읽은 몫이 빠져 있다
-                cached = (u.cache_creation_input_tokens or 0) + (u.cache_read_input_tokens or 0)
-                on_usage(Usage(u.input_tokens + cached, u.output_tokens))
+                write, read = u.cache_creation_input_tokens or 0, u.cache_read_input_tokens or 0
+                on_usage(Usage(u.input_tokens + write + read, u.output_tokens, cache_read=read, cache_write=write))
+
+
+def _system_blocks(system: str) -> list[dict]:
+    cached = {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}
+    fixed = getattr(system, "fixed_len", None)  # persona.Card가 아니면 통째로 캐시
+    if fixed is None or fixed >= len(system):
+        return [cached]
+    return [{**cached, "text": system[:fixed]}, {"type": "text", "text": system[fixed:]}]
 
 
 class OpenAIAPIBackend:

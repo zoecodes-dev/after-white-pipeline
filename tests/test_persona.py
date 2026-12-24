@@ -131,7 +131,7 @@ def test_leaky_fact_source_cannot_put_hidden_facts_in_card(canon, spec, member_i
 def test_card_holds_only_the_given_facts_in_rank_order(canon, spec):
     first, second, third = [f.statement for f in canon.visible_facts(Audience.FAN, 6)][:3]
     card = system_card(canon, spec, "otum", 6, facts=[second, first, second])
-    assert f"- {second}\n- {first}\n" in card
+    assert f"- {second}\n- {first}" in card
     assert card.count(second) == 1 and third not in card
 
 
@@ -404,3 +404,12 @@ def test_ver_trails_word_endings_now_and_then(spec):
 ])
 def test_filtered_words_are_caught_even_across_spaces(spec, text, hit):
     assert any(v.code == "filtered_word" for v in check("hiems", text, spec)) is hit
+
+
+@pytest.mark.parametrize("member", MEMBERS)
+def test_card_keeps_the_same_cacheable_front_whatever_facts_are_found(canon, spec, member):
+    a, b = (system_card(canon, spec, member, 8, facts) for facts in ([], None))
+    assert a != b
+    assert a[:a.fixed_len] == b[:b.fixed_len] and a.fixed_len == b.fixed_len
+    assert "[예시]" in a[:a.fixed_len] and "[네가 아는 세계" not in a[:a.fixed_len]
+    assert a[a.fixed_len:].lstrip().startswith("[네가 아는 세계")  # 사실은 맨 뒤

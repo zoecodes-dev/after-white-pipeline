@@ -1,5 +1,6 @@
 """게이트와 개인 정보 패턴 시험. 숨은 문장은 seed에서 골라 쓴다."""
 import asyncio
+import uuid
 from pathlib import Path
 
 import pytest
@@ -255,7 +256,7 @@ class _Aimed:
 
     def __init__(self, aimed: dict[str, int]):
         self.aimed = aimed
-        self.name = f"aimed-{id(self)}"  # 벡터 캐시가 시험끼리 섞이지 않게
+        self.name = f"aimed-{uuid.uuid4()}"  # 벡터 캐시가 시험끼리 섞이지 않게
 
     async def embed(self, texts):
         return [[1.0 if i == self.aimed.get(t) else 0.0 for i in range(100)] for t in texts]

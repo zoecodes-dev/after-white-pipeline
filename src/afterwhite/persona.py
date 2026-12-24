@@ -68,8 +68,17 @@ def _member_facts(canon: Canon, spec: dict, member_id: str, published_seq: int,
     return [f"- {s}" for s in allowed]
 
 
+class Card(str):
+    """시스템 카드. 문자열 그대로 쓰이고, 앞 fixed_len글자는 질문이 바뀌어도 같아 프롬프트 캐시에 올릴 수 있다."""
+
+    def __new__(cls, text: str, fixed_len: int):
+        card = super().__new__(cls, text)
+        card.fixed_len = fixed_len
+        return card
+
+
 def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
-                facts: list[str] | None = None) -> str:
+                facts: list[str] | None = None) -> Card:
     """facts=None이면 말해도 되는 사실 전부, 목록이면 그중 해당하는 것만(빈 목록 = 사실 없음)."""
     m =spec["members"][member_id]
     name = canon.entities[member_id]["name"]
@@ -111,7 +120,6 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
         f"\n[지금 있는 곳] {place_line}",
         *(["[하루] 천국의 하루는 베르의 시간, 현의 시간, 오툼의 시간, 히엠의 시간으로 돈다. 지금이 누구의 시간인지는 턴마다 알려 준다."]
           if loc[member_id] == "place.heaven" else []),
-        "\n[네가 아는 세계: 위드가 본 데까지만]\n" + ("\n".join(_member_facts(canon, spec, member_id, published_seq, facts)) or "- 아직 아무것도 공개되지 않았다. 세계 이야기는 하지 않는다."),
         "\n[지킬 것]",
         f"- {spec['global_rules']['secrets']}",
         f"- {spec['global_rules']['other_members_symbols']}",
@@ -123,7 +131,10 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
         "\n[예시]",
         *[f"나쁨: {e['text']} ({e['why']})" for e in m["examples"]["bad"]],
     ]
-    return "\n".join(parts)
+    fixed = "\n".join(parts)
+    # 검색이 바꾸는 사실은 맨 뒤에 둔다. 앞부분이 같아야 프롬프트 캐시가 맞는다
+    known = "\n".join(_member_facts(canon, spec, member_id, published_seq, facts)) or "- 아직 아무것도 공개되지 않았다. 세계 이야기는 하지 않는다."
+    return Card(f"{fixed}\n\n[네가 아는 세계: 위드가 본 데까지만]\n{known}", len(fixed))
 
 
 def turn_reminder(spec: dict, member_id: str) -> str:

@@ -4,6 +4,7 @@ import inspect
 from types import SimpleNamespace as NS
 
 from afterwhite import llm
+from afterwhite.persona import Card
 from afterwhite.llm import AnthropicAPIBackend, FakeBackend, GeminiAPIBackend, OpenAIAPIBackend, Usage
 
 
@@ -35,7 +36,7 @@ def gemini_client(*chunks):
     return NS(aio=NS(models=NS(generate_content_stream=generate_content_stream)))
 
 
-def anthropic_client(usage):
+def anthropic_client(usage, sent=None):
     class Stream:
         text_stream = None
 
@@ -49,7 +50,12 @@ def anthropic_client(usage):
         async def get_final_message(self):
             return NS(usage=usage)
 
-    return NS(messages=NS(stream=lambda **kwargs: Stream()))
+    def stream(**kwargs):
+        if sent is not None:
+            sent.update(kwargs)
+        return Stream()
+
+    return NS(messages=NS(stream=stream))
 
 
 def test_every_backend_accepts_on_usage():
@@ -67,7 +73,33 @@ def test_openai_reports_usage_once_at_the_end():
 
 def test_anthropic_counts_cached_input_too():
     usage = NS(input_tokens=5, output_tokens=2, cache_creation_input_tokens=None, cache_read_input_tokens=100)
-    assert run(AnthropicAPIBackend("m", client=anthropic_client(usage))) == ("안녕", [Usage(105, 2)])
+    assert run(AnthropicAPIBackend("m", client=anthropic_client(usage))) == ("안녕", [Usage(105, 2, cache_read=100)])
+
+
+def test_anthropic_reports_cache_writes_separately():
+    usage = NS(input_tokens=5, output_tokens=2, cache_creation_input_tokens=40, cache_read_input_tokens=None)
+    assert run(AnthropicAPIBackend("m", client=anthropic_client(usage)))[1] == [Usage(45, 2, cache_write=40)]
+
+
+def test_anthropic_caches_only_the_fixed_part_of_a_card():
+    sent = {}
+    usage = NS(input_tokens=1, output_tokens=1, cache_creation_input_tokens=0, cache_read_input_tokens=0)
+    card = Card("고정부\n가변부", fixed_len=3)
+    asyncio.run(anext_all(AnthropicAPIBackend("m", client=anthropic_client(usage, sent)).stream(card, "답장")))
+    first, second = sent["system"]
+    assert first == {"type": "text", "text": "고정부", "cache_control": {"type": "ephemeral"}}
+    assert second == {"type": "text", "text": "\n가변부"}
+
+
+def test_anthropic_caches_a_plain_string_whole():
+    sent = {}
+    usage = NS(input_tokens=1, output_tokens=1, cache_creation_input_tokens=0, cache_read_input_tokens=0)
+    asyncio.run(anext_all(AnthropicAPIBackend("m", client=anthropic_client(usage, sent)).stream("카드", "답장")))
+    assert sent["system"] == [{"type": "text", "text": "카드", "cache_control": {"type": "ephemeral"}}]
+
+
+async def anext_all(stream):
+    return [t async for t in stream]
 
 
 def test_gemini_reports_the_last_cumulative_count():
