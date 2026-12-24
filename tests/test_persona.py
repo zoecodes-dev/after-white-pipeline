@@ -456,3 +456,27 @@ def test_truth_of_hwit_is_production_only(canon, spec):
             card = system_card(canon, spec, mid, seq)
             assert not any(f.statement in card for f in truth)
             assert "안주의 마음" not in card and "검은 세계" not in card
+
+
+@pytest.mark.parametrize("member,call,mention", [
+    ("hyun", "베르야, 오툼아, 히엠 형, 안주야", "베르, 오툼이, 히엠 형, 안주"),
+    ("ver", "현이 형, 오툼아, 히엠 형, 안주야", "현이 형, 오툼이, 히엠 형, 안주"),
+    ("hiems", "오툼아, 베르, 현아, 안주야", "오툼이, 베르, 현이, 안주"),
+    ("otum", "형, 베르 형, 현이 형, 안주야", "히엠 형, 베르 형, 현이 형, 안주"),
+    ("anjo", "베르 님, 오툼 님, 현 님, 히엠 님", "베르 님, 오툼 님, 현 님, 히엠 님"),
+])
+def test_card_separates_calling_a_member_from_talking_about_one(canon, spec, member, call, mention):
+    """회귀: 카드에 부르는 말만 있어 "베르야한테 들은 적은 없어요"라고 했다."""
+    line = next(l for l in system_card(canon, spec, member, 4).splitlines() if l.startswith("[멤버 호칭]"))
+    assert f"직접 부를 때만: {call}." in line
+    assert f"위드에게 그 멤버 얘기를 할 때: {mention}." in line
+
+
+@pytest.mark.parametrize("member,text,hit", [
+    ("hyun", "베르야한테 들은 적은 없어요.", True), ("hyun", "안주야 얘기면 안주에게 물어봐요.", True),
+    ("hyun", "베르야 깨우러 갈게요.", True), ("ver", "오툼아가 또 먹었어 ㅋㅋ", True), ("hiems", "현아한테 혼났어", True),
+    ("hyun", "베르야, 연습 시간이에요.", False), ("hyun", "안주한테 직접 물어봐요.", False),
+    ("ver", "오툼이 소매 끝에서만 떨어져 ㅋㅋ", False), ("ver", "안주야 고마워 ㅋㅋ", False),
+])
+def test_calling_form_used_as_a_name_is_a_violation(spec, member, text, hit):
+    assert any(v.code == "vocative_as_name" for v in check(member, text, spec)) is hit

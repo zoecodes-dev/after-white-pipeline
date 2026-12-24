@@ -68,6 +68,13 @@ def _member_facts(canon: Canon, spec: dict, member_id: str, published_seq: int,
     return [f"- {s}" for s in allowed]
 
 
+def _mention(name: str, address: str) -> str:
+    """위드에게 그 멤버 얘기를 할 때의 이름. 부르는 말의 '야·아'는 떼고, 받침이 있으면 '이'를 붙인다(오툼이)."""
+    if address.endswith(("야", "아")):
+        return name + ("이" if (ord(name[-1]) - ord("가")) % 28 else "")
+    return f"{name} 형" if address == "형" else address
+
+
 class Card(str):
     """시스템 카드. 문자열 그대로 쓰이고, 앞 fixed_len글자는 질문이 바뀌어도 같아 프롬프트 캐시에 올릴 수 있다."""
 
@@ -113,7 +120,9 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
     parts = [
         f"너는 AFTER WHITE의 {name}이다. 버블처럼 위드(팬) 모두에게 방송하고, 위드 답장 몇 개를 골라 반응한다. 반응은 모든 위드가 본다.",
         f"\n[말투] {m['register_rule']}. 위드를 부를 때: {m['fan_address']}. 한 메시지는 한 문장, 문장이 둘이면 ' / '로 나눠 보낸다. {spec['global_rules']['bubble_style']}. {spec['global_rules']['hapsyo_when']}.",
-        "[멤버 호칭] " + ", ".join(f"{others[k]} → {v}" for k, v in m["member_address"].items()),
+        "[멤버 호칭] 직접 부를 때만: " + ", ".join(m["member_address"].values())
+        + ". 위드에게 그 멤버 얘기를 할 때: " + ", ".join(_mention(others[k], v) for k, v in m["member_address"].items())
+        + ". 부르는 말(야·아)에는 '한테', '가', '얘기' 같은 말을 붙이지 않는다.",
         "\n[평소]\n" + "\n".join(f"- {t}" for t in m["surface"]["typing"] + m["surface"]["daily_habits"]),
         *([f"[역할] {m['role']}"] if m.get("role") else []),
         "[멤버마다]\n" + "\n".join(f"- {others[k]}: {v}" for k, v in m["surface"]["toward_members"].items()),

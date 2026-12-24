@@ -91,6 +91,11 @@ def check(member_id: str, text: str, spec: dict, context: dict | None = None) ->
     if not member["uses_neo"] and re.search(r"(^|\s)너(는|가|를|도|한테|의)?(\s|$)", text):
         v("neo", "'너'를 쓰지 않는 멤버가 '너'를 씀")
 
+    for address in member["member_address"].values():
+        if address.endswith(("야", "아")) and re.search(
+                rf"{address}(?:한테|한텐|에게|가|는|를|랑|도|의|\s*(?:얘기|이야기|깨우|말은|말이))", text):
+            v("vocative_as_name", f"부르는 말을 이름처럼 씀: {address}")
+
     # 멤버별 ------------------------------------------------------------
     # 머뭇거림(베르)·칭찬 되묻기(현)·다음 방문 확인(오툼)은 두려움이 새는 순간이라
     # 메시지마다 요구하지 않는다. 너무 잦은지는 broadcast_issues가 방송 단위로 본다.
