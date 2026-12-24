@@ -153,3 +153,20 @@ def test_script_reads_the_stored_runs(db_url, tmp_path, monkeypatch, capsys):
     text = out.read_text(encoding="utf-8")
     assert f"| {run_id} | gen-a | 0/1 (0.0%), 낱말 대조만 |" in text
     assert text in capsys.readouterr().out and "본문은 싣지 않는다" not in text
+
+
+def test_script_reports_only_the_chosen_runs(db_url, monkeypatch, capsys):
+    import psycopg
+
+    async def store():
+        async with await psycopg.AsyncConnection.connect(db_url, autocommit=True) as conn:
+            return [await evaluation.save_run(conn, CONFIG, note) for note in ("끊긴 실행", "쓸 실행")]
+
+    dropped, kept = asyncio.run(store())
+    monkeypatch.setenv("EVAL_DATABASE_URL", db_url)
+    asyncio.run(load_script().main(["--runs", str(kept)]))
+    out = capsys.readouterr().out
+    assert f"| {kept} | gen-a |" in out and f"| {dropped} | gen-a |" not in out
+    assert "고른 실행만" in out  # 뺀 실행이 있다는 것을 숨기지 않는다
+    with pytest.raises(SystemExit, match="없는 실행"):
+        asyncio.run(load_script().main(["--runs", str(kept + 100)]))

@@ -2,6 +2,7 @@
 
   EVAL_DATABASE_URL=... python scripts/report.py                     화면에 출력
   EVAL_DATABASE_URL=... python scripts/report.py --out runs/report.md  파일로도 저장
+  ... --runs 11 12                                                    고른 실행만(끊긴 실행을 뺄 때)
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from afterwhite.report import render
 async def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="평가 결과 표")
     ap.add_argument("--out", type=Path, help="표를 저장할 파일")
+    ap.add_argument("--runs", nargs="+", type=int, metavar="RUN", help="이 실행만 싣는다")
     args = ap.parse_args(argv)
     url = os.environ.get("EVAL_DATABASE_URL")
     if not url:
@@ -33,7 +35,13 @@ async def main(argv: list[str] | None = None) -> None:
     except psycopg.Error as e:
         raise SystemExit(f"평가 DB를 읽지 못함: {type(e).__name__}") from None
 
+    if args.runs:
+        if missing := set(args.runs) - {run_id for run_id, _ in runs}:
+            raise SystemExit(f"없는 실행: {sorted(missing)}")
+        total, runs = len(runs), [run for run in runs if run[0] in args.runs]
     text = render(runs, results)
+    if args.runs:
+        text += f"- 고른 실행만 실음: DB의 {total}개 중 {len(runs)}개.\n"
     print(text)
     if args.out:
         try:
