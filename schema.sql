@@ -20,7 +20,7 @@ CREATE TABLE episodes (
     stage_no      SMALLINT NOT NULL REFERENCES stages,
     title         TEXT NOT NULL,
     focus_member  TEXT,                          -- members.member_id
-    missing_thing TEXT,                          -- '천국에 없는 것' (바람, 밤, 비 ...)
+    missing_thing TEXT,                          -- '흐윗에 없는 것' (바람, 밤, 비 ...)
     published_at  TIMESTAMPTZ                    -- NULL = 미공개
 );
 

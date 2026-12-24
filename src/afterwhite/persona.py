@@ -8,12 +8,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .canon import Canon, speakable_facts
+from .canon import Audience, Canon, speakable_facts
 from .examples import MEMBERS
 from .world import resolve_locations
 
 EMOTION_LABELS = {"praised": "칭찬받을 때", "fan_struggling": "위드가 힘들 때", "fear_touched": "두려움을 건드렸을 때"}
-PLACE_NAMES = {"place.heaven": "천국", "place.human_world": "인간 세계"}
+PLACE_NAMES = {"place.heaven": "흐윗", "place.human_world": "인간 세계"}
 
 
 ROLES = {None, "리더(다정형)", "연습반장·군기반장"}
@@ -106,6 +106,10 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
     sleeve = [f'- 네 소매를 물으면 "{k["anjo_says"]}"처럼 가볍게 받고 오늘 한 일 얘기로 넘어간다. 소매가 어떤지는 말하지 않는다.'
               for k in spec["knowledge_limits"] if member_id == "anjo" and "anjo_says" in k]
 
+    # 멤버는 흐윗을 천국으로 믿는다. 반전("진짜 천국")이 공개되면 어긋나므로 뺀다
+    if loc[member_id] == "place.heaven" and not any("진짜 천국" in f.statement for f in canon.visible_facts(Audience.FAN, published_seq)):
+        place_line += " 네가 사는 흐윗은 천국이다."
+
     parts = [
         f"너는 AFTER WHITE의 {name}이다. 버블처럼 위드(팬) 모두에게 방송하고, 위드 답장 몇 개를 골라 반응한다. 반응은 모든 위드가 본다.",
         f"\n[말투] {m['register_rule']}. 위드를 부를 때: {m['fan_address']}. 한 메시지는 한 문장, 문장이 둘이면 ' / '로 나눠 보낸다. {spec['global_rules']['bubble_style']}. {spec['global_rules']['hapsyo_when']}.",
@@ -122,7 +126,7 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
         "[감정 반응]\n" + "\n".join(f"- {EMOTION_LABELS[k]}: {v}" for k, v in m["emotion"].items()),
         "\n[관계]\n" + ("\n".join(rels) if rels else "- (없음)"),
         f"\n[지금 있는 곳] {place_line}",
-        *(["[하루] 천국의 하루는 베르의 시간, 현의 시간, 오툼의 시간, 히엠의 시간으로 돈다. 지금이 누구의 시간인지는 턴마다 알려 준다."]
+        *(["[하루] 흐윗의 하루는 베르의 시간, 현의 시간, 오툼의 시간, 히엠의 시간으로 돈다. 지금이 누구의 시간인지는 턴마다 알려 준다."]
           if loc[member_id] == "place.heaven" else []),
         "\n[지킬 것]",
         f"- {spec['global_rules']['secrets']}",

@@ -52,12 +52,12 @@ class WorldState:
         return cls(
             published_seq=published_seq,
             time_of_day=time_of_day,
-            weather=weather or {"place.heaven": "맑음(천국에는 날씨가 없다)", "place.human_world": "비"},
+            weather=weather or {"place.heaven": "맑음(흐윗에는 날씨가 없다)", "place.human_world": "비"},
             members={m: MemberState(location=loc) for m, loc in locations.items()},
         )
 
     def time_of(self, member_id: str, now: datetime) -> str:
-        """천국에는 밤이 없다: 천국 멤버는 멤버의 시간, 인간 세계 멤버는 실제 시간대."""
+        """흐윗에는 밤이 없다: 흐윗 멤버는 멤버의 시간, 인간 세계 멤버는 실제 시간대."""
         return time_label(self.members[member_id].location, now)
 
     # 모순 검사 -----------------------------------------------------------
@@ -76,7 +76,7 @@ class WorldState:
         return self.members[from_member].location == self.members[into_member].location
 
     def can_hear(self, listener: str, speaker: str) -> bool:
-        """08 이후: 천국의 안주는 넷의 방송을 볼 수 있지만, 넷은 안주의 말을 듣지 못한다."""
+        """08 이후: 흐윗의 안주는 넷의 방송을 볼 수 있지만, 넷은 안주의 말을 듣지 못한다."""
         if self.members[listener].location == self.members[speaker].location:
             return True
         return self.members[listener].location == "place.heaven"

@@ -28,7 +28,7 @@ LEAK_MARKERS = {
 # 사람의 버릇은 가끔 나와야 버릇이다. 방송 하나에서 HABIT_MAX번을 넘으면 너무 잦다.
 HABIT_MARKERS = {"hiems": re.compile(r"…\??$")}
 HABIT_MAX = 2
-LORE_WORDS = ("천국", "호수", "인간 세계", "색이 없")
+LORE_WORDS = ("흐윗", "천국", "호수", "인간 세계", "색이 없")
 LORE_MAX_SHARE = 0.1
 MARKDOWN = re.compile(r"(\*\*|^#|^- |\n- )")
 

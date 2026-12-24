@@ -1,6 +1,6 @@
-"""천국의 하루: 멤버의 시간과 그날의 사건.
+"""흐윗의 하루: 멤버의 시간과 그날의 사건.
 
-천국에는 밤이 없다. 하루가 네 멤버의 시간으로 돈다(한국 시간 기준).
+흐윗에는 밤이 없다. 하루가 네 멤버의 시간으로 돈다(한국 시간 기준).
 안주에게는 시간이 없다. 그 이유는 제작 전용이라 여기 적지 않는다.
 """
 from __future__ import annotations
@@ -47,7 +47,7 @@ def current_band(now: datetime) -> Band:
 
 
 def time_label(location: str, now: datetime) -> str:
-    """천국 멤버는 멤버의 시간, 인간 세계 멤버는 실제 시간대(08편 뒤 처음 겪는 밤)."""
+    """흐윗 멤버는 멤버의 시간, 인간 세계 멤버는 실제 시간대(08편 뒤 처음 겪는 밤)."""
     band = current_band(now)
     return band.label if location == "place.heaven" else HUMAN_LABELS[band.key]
 

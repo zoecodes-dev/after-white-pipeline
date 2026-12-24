@@ -3,38 +3,38 @@
     "ip": "AFTER WHITE",
     "canon_version": 1,
     "as_of": "2026-12-07",
-    "source": "AI 아티스트 프로젝트 기획서 (Claude Docs)",
+    "source": "AI 아티스트 프로젝트 기획서",
     "reveal_rule": "reveal_after_seq: 이 사실을 팬이 안다고 보는 첫 공개 편 번호. null이면 제작 전용(비공개). 0이면 처음부터 공개."
   },
   "stages": [
-    {"stage_no": 1, "name": "탈출", "summary": "천국이 아름다운 지옥임을 깨닫고 호수로 뛰어든다"},
+    {"stage_no": 1, "name": "탈출", "summary": "흐윗이 아름다운 지옥임을 깨닫고 호수로 뛰어든다"},
     {"stage_no": 2, "name": "집착", "summary": "인간 세계에서 각자의 두려움에 다시 매달린다"},
     {"stage_no": 3, "name": "자각", "summary": "두려움의 뜻을 뒤집어 깨닫는다"},
     {"stage_no": 4, "name": "선택", "summary": "기꺼이 실패하기로 하고, 마지막 천사도 뛰어들어 색을 얻는다"}
   ],
   "episodes": [
-    {"episode_code": "01", "seq": 1, "stage_no": 1, "title": "천국에는 바람이 불지 않는다", "focus_member": null, "missing_thing": "바람"},
+    {"episode_code": "01", "seq": 1, "stage_no": 1, "title": "흐윗에는 바람이 불지 않는다", "focus_member": null, "missing_thing": "바람"},
     {"episode_code": "02", "seq": 2, "stage_no": 1, "title": "첫 음이 나오지 않아", "focus_member": "ver", "missing_thing": "밤"},
     {"episode_code": "03", "seq": 3, "stage_no": 1, "title": "모두가 빛나는 곳에서", "focus_member": "hyun", "missing_thing": "그림자"},
     {"episode_code": "04", "seq": 4, "stage_no": 1, "title": "비 한 방울 없는 날", "focus_member": "otum", "missing_thing": "비"},
     {"episode_code": "05", "seq": 5, "stage_no": 1, "title": "아무것도 남지 않는 눈", "focus_member": "hiems", "missing_thing": "흔적"},
     {"episode_code": "06", "seq": 6, "stage_no": 1, "title": "떨어질 수 없는 절벽", "focus_member": "anjo", "missing_thing": "떨어짐"},
-    {"episode_code": "07", "seq": 7, "stage_no": 1, "title": "천국에 없던 것들", "focus_member": null, "missing_thing": null},
+    {"episode_code": "07", "seq": 7, "stage_no": 1, "title": "흐윗에 없던 것들", "focus_member": null, "missing_thing": null},
     {"episode_code": "08", "seq": 8, "stage_no": 1, "title": "Fall up", "focus_member": null, "missing_thing": null}
   ],
   "entities": [
     {"entity_id": "ver", "kind": "member", "name": "베르", "aliases": ["Ver", "봄"],
-     "attrs": {"season": "봄", "name_origin": "라틴어 ver(봄)", "fear": "시작", "color": "#F2B3C3", "prop": "symbol.mirror_shard", "outfit_quirk": "셔츠 첫 단추를 늘 못 채움", "face": "동그란 얼굴, 처진 눈, 덧니"}},
+    "attrs": {"season": "봄", "name_origin": "라틴어 ver(봄)", "fear": "시작", "color": "#F2B3C3", "prop": "symbol.mirror_shard", "outfit_quirk": "셔츠 첫 단추를 늘 못 채움", "face": "동그란 얼굴, 처진 눈, 덧니"}},
+    {"entity_id": "hyun", "kind": "member", "name": "현", "aliases": ["Hyun", "여름", "炫"],
+    "attrs": {"season": "여름", "name_origin": "밝을 현(炫)", "fear": "빛나지 못함", "color": "#8FC7CC", "prop": "symbol.lantern", "outfit_quirk": "가장 완벽하게 갖춰 입고 은색 브로치", "face": "여우 눈, 한쪽 보조개"}},
     {"entity_id": "otum", "kind": "member", "name": "오툼", "aliases": ["Otum", "가을"],
      "attrs": {"season": "가을", "name_origin": "라틴어 autumnus(가을)", "fear": "버려짐", "color": "#F2C98C", "prop": "symbol.paper_boat", "outfit_quirk": "재킷을 어깨에만 걸침, 소매 끝이 늘 젖음", "face": "긴 얼굴, 가늘게 올라간 눈, 오른쪽 눈 밑 점"}},
-    {"entity_id": "hyun", "kind": "member", "name": "현", "aliases": ["Hyun", "여름", "炫"],
-     "attrs": {"season": "여름", "name_origin": "밝을 현(炫)", "fear": "빛나지 못함", "color": "#8FC7CC", "prop": "symbol.lantern", "outfit_quirk": "가장 완벽하게 갖춰 입고 은색 브로치", "face": "여우 눈, 한쪽 보조개"}},
     {"entity_id": "hiems", "kind": "member", "name": "히엠", "aliases": ["Hiems", "겨울"],
      "attrs": {"season": "겨울", "name_origin": "라틴어 hiems(겨울)", "fear": "잊힘", "color": "#CBD6E6", "prop": "symbol.mitten", "outfit_quirk": "안쪽 깃에 바랜 자수 이름", "face": "졸린 눈, 은색 속눈썹"}},
     {"entity_id": "anjo", "kind": "member", "name": "안주", "aliases": ["Anjo", "천사"],
      "attrs": {"season": null, "name_origin": "포르투갈어 anjo(천사)", "fear": "실패", "color": "#141B33", "accent": "#F2E9C9", "prop": "symbol.star_marks", "outfit_quirk": "주름 하나 없이 단정, 손을 덮는 긴 소매", "face": "가장 대칭적인 얼굴, 일자 앞머리"}},
 
-    {"entity_id": "place.heaven", "kind": "place", "name": "천국", "aliases": ["하얀 천국"], "attrs": {"palette": "#F5F3EE", "lighting": "그림자 없는 균일한 빛"}},
+    {"entity_id": "place.heaven", "kind": "place", "name": "흐윗", "aliases": ["하얀 흐윗"], "attrs": {"palette": "#F5F3EE", "lighting": "그림자 없는 균일한 빛"}},
     {"entity_id": "place.lake", "kind": "place", "name": "호수", "aliases": ["호숫가"], "attrs": {}},
     {"entity_id": "place.human_world", "kind": "place", "name": "인간 세계", "aliases": ["비 오는 도시"], "attrs": {}},
 
@@ -46,43 +46,46 @@
     {"entity_id": "symbol.star_marks", "kind": "symbol", "name": "소매 끝의 별 자국", "aliases": ["별 자국"], "attrs": {"owner": "anjo"}},
     {"entity_id": "symbol.bud", "kind": "symbol", "name": "벌어진 꽃봉오리", "aliases": [], "attrs": {"owner": "ver"}},
 
-    {"entity_id": "rule.colorless_heaven", "kind": "rule", "name": "색이 없는 천국", "aliases": [], "attrs": {}},
-    {"entity_id": "rule.missing_things", "kind": "rule", "name": "천국에 없는 것", "aliases": [], "attrs": {"list": ["바람", "밤", "비", "그림자", "흔적", "떨어짐"]}},
+    {"entity_id": "rule.colorless_heaven", "kind": "rule", "name": "색이 없는 흐윗", "aliases": [], "attrs": {}},
+    {"entity_id": "rule.missing_things", "kind": "rule", "name": "흐윗에 없는 것", "aliases": [], "attrs": {"list": ["바람", "밤", "비", "그림자", "흔적", "떨어짐"]}},
     {"entity_id": "rule.no_look_back", "kind": "rule", "name": "뒤돌아보면 안 된다", "aliases": ["오르페우스의 금기"], "attrs": {}},
     {"entity_id": "motif.lake_inverse", "kind": "motif", "name": "호수의 이면", "aliases": [], "attrs": {}}
   ],
   "facts": [
-    {"entity_id": "place.heaven", "layer": "canon", "statement": "천국은 색이 없는 세계다. 옷과 공간은 거의 하얗고 머리색에만 엷은 파스텔 기운이 있다.", "reveal_after_seq": 1, "plant_episode": "01"},
+    {"entity_id": "place.heaven", "layer": "canon", "statement": "흐윗은 색이 없는 세계다. 옷과 공간은 거의 하얗고 머리색에만 엷은 파스텔 기운이 있다.", "reveal_after_seq": 1, "plant_episode": "01"},
     {"entity_id": "rule.colorless_heaven", "layer": "canon", "statement": "호수에 뛰어들면 물속에서 각자의 색이 잉크처럼 번지며 인간이 된다.", "reveal_after_seq": 8, "plant_episode": "08"},
     {"entity_id": "rule.colorless_heaven", "layer": "production", "statement": "색은 피부에 번지지 않는다. 옷·머리카락·물에만 번진다.", "reveal_after_seq": null},
     {"entity_id": "rule.colorless_heaven", "layer": "production", "statement": "날개·깃털·후광 같은 천사 이미지는 쓰지 않는다.", "reveal_after_seq": null},
 
-    {"entity_id": "rule.missing_things", "layer": "canon", "statement": "천국에는 바람, 밤, 그림자, 비, 흔적, 떨어짐이 없다.", "reveal_after_seq": 7, "plant_episode": "01"},
+    {"entity_id": "rule.missing_things", "layer": "canon", "statement": "흐윗에는 바람, 밤, 그림자, 비, 흔적, 떨어짐이 없다.", "reveal_after_seq": 7, "plant_episode": "01"},
     {"entity_id": "motif.lake_inverse", "layer": "canon", "statement": "호수에 비친 반영은 비 오는 인간 세계다. 호수의 반대편이 진짜 천국이다.", "reveal_after_seq": 7, "plant_episode": "01"},
+    {"entity_id": "place.heaven", "layer": "production", "statement": "흐윗은 안주의 마음이다. 네 멤버는 그 마음에서 태어났고, 안주가 감당하지 못한 감정을 하나씩 품고 있다.", "reveal_after_seq": null},
+    {"entity_id": "place.heaven", "layer": "production", "statement": "하얀 흐윗은 안주가 감정들을 지키려고 칠해 둔 환상이다. 진짜 흐윗은 해가 들지 않는 검은 세계로, 썩은 과일이 가득하고 재가 날린다.", "reveal_after_seq": null},
+    {"entity_id": "place.human_world", "layer": "production", "statement": "인간 세계는 안주가 네 명을 위해 연 새 꿈이다. 그 안에서 네 명은 진짜가 되어 간다.", "reveal_after_seq": null},
     {"entity_id": "rule.no_look_back", "layer": "canon", "statement": "인간이 된 천사는 뒤돌아보면 안 된다.", "reveal_after_seq": null, "payoff_stage": 2},
 
     {"entity_id": "symbol.mirror_shard", "layer": "canon", "statement": "베르는 거울 조각 목걸이를 한다. 조각에 잠깐 밤하늘이 비친다.", "reveal_after_seq": 2, "plant_episode": "02"},
     {"entity_id": "symbol.mirror_shard", "layer": "canon", "statement": "거울 조각은 호수의 빈 틈과 모양이 꼭 맞는 호수의 조각이다.", "reveal_after_seq": 7, "plant_episode": "01"},
     {"entity_id": "symbol.bud", "layer": "production", "statement": "베르가 손을 뻗었던 봉오리만 살짝 벌어져 있다. 3단계에서 활짝 핀 장면으로 회수한다.", "reveal_after_seq": null, "plant_episode": "02", "payoff_stage": 3},
 
-    {"entity_id": "symbol.wet_sleeve", "layer": "canon", "statement": "비가 오지 않는 천국에서 오툼의 소매 끝에서만 물방울이 떨어진다.", "reveal_after_seq": 4, "plant_episode": "01"},
+    {"entity_id": "symbol.wet_sleeve", "layer": "canon", "statement": "비가 오지 않는 흐윗에서 오툼의 소매 끝에서만 물방울이 떨어진다.", "reveal_after_seq": 4, "plant_episode": "01"},
     {"entity_id": "symbol.paper_boat", "layer": "canon", "statement": "오툼은 젖은 종이배를 물 없는 분수에 내려놓는다.", "reveal_after_seq": 4, "plant_episode": "04"},
     {"entity_id": "symbol.paper_boat", "layer": "production", "statement": "버려진 게 아니라 스스로 떠나왔음을 깨닫고, 종이배가 비 오는 인간 세계에서 처음 물에 뜬다.", "reveal_after_seq": null, "payoff_stage": 2},
 
-    {"entity_id": "symbol.lantern", "layer": "canon", "statement": "현은 대낮에도 랜턴을 놓지 못한다. 유리 안에 반딧불이 같은 빛 몇 점이 떠다니고, 그 빛이 천국에 없던 그림자를 만든다.", "reveal_after_seq": 3, "plant_episode": "03"},
+    {"entity_id": "symbol.lantern", "layer": "canon", "statement": "현은 대낮에도 랜턴을 놓지 못한다. 유리 안에 반딧불이 같은 빛 몇 점이 떠다니고, 그 빛이 흐윗에 없던 그림자를 만든다.", "reveal_after_seq": 3, "plant_episode": "03"},
     {"entity_id": "symbol.lantern", "layer": "production", "statement": "빛나지 못한 게 아니라 빛을 혼자 쥐고 있어서 둘레의 어둠만 보였다는 걸 깨닫고 랜턴을 연다. 빛 몇 점이 날아가 멤버들 곁에 하나씩 앉는다.", "reveal_after_seq": null, "payoff_stage": 2},
 
     {"entity_id": "symbol.mitten", "layer": "canon", "statement": "히엠은 한쪽 손에만 털장갑을 낀다. 장갑 위의 눈만 녹는다.", "reveal_after_seq": 5, "plant_episode": "05"},
     {"entity_id": "symbol.mitten", "layer": "production", "statement": "인간 세계의 울타리에 잃어버린 장갑 한 짝이 걸려 있다. 누군가 주인을 위해 남겨둔 것, 잊힌 게 아니었다.", "reveal_after_seq": null, "payoff_stage": 3},
 
     {"entity_id": "symbol.star_marks", "layer": "canon", "statement": "안주는 소매 끝을 늘 접어 감춘다.", "reveal_after_seq": 6, "plant_episode": "06"},
-    {"entity_id": "symbol.star_marks", "layer": "production", "statement": "안주의 소매 끝에는 편마다 하나씩 늘어나는 남흑색 별 자국이 있다. 안주의 색은 천국에 없는 밤이다.", "reveal_after_seq": null, "plant_episode": "01", "payoff_stage": 4},
+    {"entity_id": "symbol.star_marks", "layer": "production", "statement": "안주의 소매 끝에는 편마다 하나씩 늘어나는 남흑색 별 자국이 있다. 안주의 색은 흐윗에 없는 밤이다.", "reveal_after_seq": null, "plant_episode": "01", "payoff_stage": 4},
     {"entity_id": "anjo", "layer": "production", "statement": "4단계에서 안주가 마지막으로 뛰어들고, 별 자국이 번져 밤하늘이 된다.", "reveal_after_seq": null, "payoff_stage": 4},
-    {"entity_id": "anjo", "layer": "canon", "statement": "네 명이 호수로 뛰어들 때 안주만 천국에 홀로 하얗게 남는다.", "reveal_after_seq": 8, "plant_episode": "08"}
+    {"entity_id": "anjo", "layer": "canon", "statement": "네 명이 호수로 뛰어들 때 안주만 흐윗에 홀로 하얗게 남는다.", "reveal_after_seq": 8, "plant_episode": "08"}
   ],
   "decisions": [
     {"decided_on": "2026-12-07", "decision": "날개·후광 대신 '색이 없는 천사' 콘셉트", "reason": "기존 곡의 날개 이미지와 겹치지 않고, 아카이브의 잉크·도화지 메모로 고유한 시그니처 장면을 만든다", "rejected": [{"option": "날개", "why_rejected": "기존 IP와 중복"}, {"option": "후광", "why_rejected": "표현이 어렵고 지루함"}], "affects": ["rule.colorless_heaven"]},
-    {"decided_on": "2026-12-07", "decision": "안주의 상징은 소매 끝 별 자국(밤)", "reason": "하얀 천국과 검게 물드는 피부가 특정 집단 비하 클리셰로 읽힐 위험 차단", "rejected": [{"option": "손끝의 검은 얼룩", "why_rejected": "피부색 변화로 읽힘"}, {"option": "피부의 반점", "why_rejected": "피부 질환 낙인을 연상"}], "affects": ["anjo", "symbol.star_marks"]},
+    {"decided_on": "2026-12-07", "decision": "안주의 상징은 소매 끝 별 자국(밤)", "reason": "하얀 흐윗과 검게 물드는 피부가 특정 집단 비하 클리셰로 읽힐 위험 차단", "rejected": [{"option": "손끝의 검은 얼룩", "why_rejected": "피부색 변화로 읽힘"}, {"option": "피부의 반점", "why_rejected": "피부 질환 낙인을 연상"}], "affects": ["anjo", "symbol.star_marks"]},
     {"decided_on": "2026-12-07", "decision": "히엠의 상징은 한 짝만 남은 털장갑", "reason": "장식적이지 않은 일상 소품으로 '잊히지 않았다'를 회수", "rejected": [{"option": "눈송이 귀걸이", "why_rejected": "장식적이고 직접적"}, {"option": "스노우볼", "why_rejected": "소품 티가 남"}], "affects": ["hiems", "symbol.mitten"]},
     {"decided_on": "2026-12-07", "decision": "팔레트는 새벽 파스텔", "reason": "네 색이 모였을 때 어우러지도록 밝기·채도를 한 줄로 맞춤", "rejected": [{"option": "제각각 밝기의 원색", "why_rejected": "모이면 조화롭지 않음"}], "affects": ["ver", "otum", "hyun", "hiems"]},
     {"decided_on": "2026-12-07", "decision": "의상은 더보이즈 '리빌' 블랙 무대의상의 화이트 반전 + 멤버별 입는 방식", "reason": "실제 무대의상 문법을 따르고 두려움을 입는 방식으로 숨김", "rejected": [{"option": "아이템별 구분(니트·코트)", "why_rejected": "뻔하고 지루함"}], "affects": ["ver", "otum", "hyun", "hiems", "anjo"]},

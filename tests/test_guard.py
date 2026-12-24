@@ -288,6 +288,24 @@ def test_leak_hits_by_meaning_skips_messages_too_short_to_state_a_fact(message, 
     assert asyncio.run(GATE.hidden_hits("별 자국", "anjo", 0))
 
 
+@pytest.mark.parametrize("message", [
+    "우리 다 안주의 감정이에요", "우린 안주 감정이래", "여긴 그냥 안주 꿈속이에요", "여기 안주 마음속이야", "흐윗은 안주의 꿈이야",
+    "흐윗은 안주 마음이야", "우린 안주한테서 태어났어", "다 안주 마음에서 태어난 거야",
+    "진짜 모습은 까맣고 과일도 다 썩어 있어",
+])
+@pytest.mark.parametrize("seq", [0, 8])
+def test_the_truth_of_hwit_is_caught_by_words_alone(message, seq):
+    """짧게 말하면 의미 대조가 놓친다. 임베더 없이도 잡아야 한다."""
+    assert asyncio.run(GATE.hidden_hits(message, "ver", seq))
+
+
+@pytest.mark.parametrize("message", [
+    "안주 마음 알 것 같아", "안주가 어제 꿈꿨대", "안주 감동했대", "흐윗은 오늘도 조용해", "안주야, 마음 편하게 해요.", "안주 태어난 날 언제였지",
+])
+def test_ordinary_talk_about_anjo_passes(message):
+    assert asyncio.run(GATE.hidden_hits(message, "ver", 8)) == []
+
+
 def test_leak_hits_by_meaning_applies_knowledge_limits():
     limited = next(f for f in canon.visible_facts(Audience.FAN, 8)
                    if fact_key(f.entity_id, f.statement) in excluded_by_limits(canon, spec, "ver"))

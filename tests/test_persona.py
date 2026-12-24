@@ -233,8 +233,8 @@ def test_leak_twice_in_one_broadcast_is_overuse(spec):
 
 def test_lore_more_than_one_in_ten_is_heavy(spec):
     plain = ["연습 끝", "밥 먹자", "졸려", "물 마셔", "숙소 가자", "간식 있어", "덥다", "춥다", "자자"]
-    assert broadcast_issues("otum", plain + ["천국 공기 좋다"], spec) == []
-    heavy = broadcast_issues("otum", plain[:8] + ["천국 공기 좋다", "호수 보러 가자"], spec)
+    assert broadcast_issues("otum", plain + ["흐윗 공기 좋다"], spec) == []
+    heavy = broadcast_issues("otum", plain[:8] + ["흐윗 공기 좋다", "호수 보러 가자"], spec)
     assert [v.code for v in heavy] == ["lore_heavy"]
 
 
@@ -434,3 +434,25 @@ def test_every_card_steers_around_words_the_bubble_app_filters(canon, spec):
     """검사는 앱과 같게 두고(위의 금지어 시험), 말을 바꿔 쓰게 한다."""
     for mid in MEMBERS:
         assert "'자다'와 '보다'에는 '-지'를 붙이지 않는다" in system_card(canon, spec, mid, 4)
+
+
+def test_members_call_the_place_hwit_and_believe_it_is_heaven_until_the_twist(canon, spec):
+    """7편에서 "호수의 반대편이 진짜 천국"이 공개되면 믿음 줄을 뺀다."""
+    for seq in range(canon.last_seq + 1):
+        for mid in MEMBERS:
+            card = system_card(canon, spec, mid, seq)
+            assert ("네가 사는 흐윗은 천국이다" in card) is (seq < 7)
+            assert "천국" not in card.replace("네가 사는 흐윗은 천국이다", "").replace("진짜 천국", "")
+    assert "지금 흐윗에 멤버 모두와 함께" in system_card(canon, spec, "ver", 4)
+
+
+def test_truth_of_hwit_is_production_only(canon, spec):
+    """흐윗의 진실은 어떤 편에서도 카드에 없고, 숨은 사실로 대조된다."""
+    truth = [f for f in canon.facts if "안주의 마음" in f.statement or "검은 세계" in f.statement or "새 꿈" in f.statement]
+    assert len(truth) == 3
+    for seq in range(canon.last_seq + 1):
+        assert set(truth) <= set(canon.hidden_from_fans(seq))
+        for mid in MEMBERS:
+            card = system_card(canon, spec, mid, seq)
+            assert not any(f.statement in card for f in truth)
+            assert "안주의 마음" not in card and "검은 세계" not in card

@@ -40,3 +40,9 @@ def test_latency_display_is_off_by_default():
 def test_page_has_no_angel_imagery_and_no_production_terms():
     html = page()
     assert "<img" not in html and not any(w in html for w in ("날개", "후광", "production", "제작"))
+
+
+def test_chat_app_is_titled_hwit():   # 그룹 이름이 아니라 멤버들이 사는 세계 이름(사람이 정함)
+    html = page()
+    assert "<title>HWIT 흐윗</title>" in html and "<header><b>HWIT 흐윗</b>" in html
+    assert "AFTER WHITE" not in html

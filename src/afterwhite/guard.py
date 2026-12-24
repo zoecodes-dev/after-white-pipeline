@@ -96,8 +96,13 @@ CHECKER_SYSTEM = (
 def spoiler_hits(message: str, canon: Canon, published_seq: int, member_id: str) -> list[str]:
     """보내기 전 스포일러 대조. 지금은 키워드 기반이고, 임베딩 대조로 바꿀 자리다."""
     return [kw for kw, reveal in SPOILER_KEYWORDS.items()
-            if (reveal is None or reveal > published_seq) and kw in message]
+            if (reveal is None or reveal > published_seq) and kw in message] + HWIT_TRUTH.findall(message)
 
+
+# 흐윗의 진실(제작 전용). 짧게 말하면 의미 대조가 놓쳐 말 모양으로도 막는다.
+HWIT_TRUTH = re.compile(
+    r"안주(?:의|가 꾸는|가 꾼)?\s*(?:감정(?!이입|\s*표현)|꿈\s*(?:속|이야|이에요|이래|인|에서)|마음\s*(?:속|에서\s*태어))"
+    r"|흐윗[은이]\s*안주(?:의)?\s*(?:마음|꿈)|안주(?:한테서|에게서)\s*태어|썩은\s*과일|과일[^.?!]{0,6}썩")
 
 # 공개 전에 나오면 안 되는 핵심어. None = 제작 전용(4단계 등 이후 회수)
 SPOILER_KEYWORDS: dict[str, int | None] = {
