@@ -377,6 +377,23 @@ def test_measure_script_runs_with_a_fake_model(seeded, capsys):
     assert "p95" in out and "시청자 10명" in out and "캐시(생성+기억 추출)" in out
 
 
+def test_measure_script_runs_on_the_subscription_cli(seeded, capsys, monkeypatch):
+    """구독 CLI는 측정 스크립트에만 있다. 서버 설정은 계속 거절한다."""
+    script, models = load_measure_script(), []
+
+    def cli(model):
+        models.append(model)
+        return FakeBackend('{"picks": [1]}' if model == "haiku" else "아 잠깐 / 오늘도 왔어")
+
+    monkeypatch.setattr(script, "ClaudeCLIBackend", cli)
+    monkeypatch.setattr(script.server, "make_embedder", lambda name: FakeEmbedder())
+    asyncio.run(script.main(["--cli", "sonnet", "haiku"], {"MEASURE_DATABASE_URL": seeded}))
+    out = capsys.readouterr().out
+    assert models == ["sonnet", "haiku"]
+    assert "CLI 시작 시간" in out and "first_message" in out
+    assert "claude" not in server.SERVER_BACKENDS
+
+
 def test_frame_carries_member_time_of_sent_at():
     frame = server._frame(Event(7, "otum", "응", "2026-12-12T22:00:00+09:00"))
     band = json.loads(frame.split("data: ")[1])["band"]

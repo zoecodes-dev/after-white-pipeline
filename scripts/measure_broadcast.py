@@ -5,6 +5,8 @@
 실제 측정(API 키와 서버 설정 환경 변수 필요, 비용이 든다):
   MEASURE_DATABASE_URL=... PUBLISHED_SEQ=4 BACKEND=openai MODEL=... SELECTOR_MODEL=... OPENAI_API_KEY=... \\
   python scripts/measure_broadcast.py --rounds 3
+구독 로그인 측정(본인 테스트 전용, 키 없이. CLI 시작 시간이 섞여 제출용 지연이 아니다):
+  MEASURE_DATABASE_URL=... python scripts/measure_broadcast.py --cli sonnet haiku --rounds 3
 스크립트 확인(모델·키 없이. 나오는 수치는 지연이 아니다):
   MEASURE_DATABASE_URL=... python scripts/measure_broadcast.py --fake
 
@@ -23,7 +25,7 @@ from typing import Mapping
 
 from afterwhite import server
 from afterwhite.embeddings import FakeEmbedder
-from afterwhite.llm import FakeBackend, Meter, Usage
+from afterwhite.llm import ClaudeCLIBackend, FakeBackend, Meter, Usage
 from afterwhite.report import percentiles
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +64,7 @@ async def main(argv: list[str] | None = None, env: Mapping[str, str] = os.enviro
     ap = argparse.ArgumentParser()
     ap.add_argument("--rounds", type=int, default=1, help="시나리오 답장을 몇 번 돌릴지")
     ap.add_argument("--fake", action="store_true", help="가짜 모델·임베더로 스크립트만 확인")
+    ap.add_argument("--cli", nargs=2, metavar=("생성모델", "선택모델"), help="Claude 구독 로그인 CLI로 잰다")
     args = ap.parse_args(argv)
     url = env.get("MEASURE_DATABASE_URL")
     if not url or url == env.get("DATABASE_URL"):
@@ -71,6 +74,10 @@ async def main(argv: list[str] | None = None, env: Mapping[str, str] = os.enviro
         settings = server.Settings(url, 4, "fake", "fake", "fake", None, "fake", "all")
         backend, selector, checker = FakeBackend("아 잠깐 / 오늘도 왔어"), FakeBackend('{"picks": [1]}'), None
         embedder = FakeEmbedder()
+    elif args.cli:
+        settings = server.Settings(url, 4, "claude-cli", *args.cli, None, "bge-m3", "hybrid")
+        backend, selector, checker = *(ClaudeCLIBackend(m) for m in args.cli), None
+        embedder = server.make_embedder(settings.embedder)
     else:
         try:
             settings = server.load_settings({**env, "DATABASE_URL": url})
@@ -103,6 +110,8 @@ async def main(argv: list[str] | None = None, env: Mapping[str, str] = os.enviro
             station.hub.unsubscribe(viewer)
     if args.fake:
         print("가짜 모델 실행: 아래 수치는 NFR2 측정값이 아니다")
+    if args.cli:
+        print("구독 CLI 실행: 호출마다 CLI 시작 시간이 섞인다. API 지연과 비교하지 않는다")
     print(report(runs) if runs else "실행 기록이 없습니다")
     print(cache_line(backend.usages))
 
