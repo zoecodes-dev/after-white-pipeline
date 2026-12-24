@@ -23,7 +23,7 @@ from typing import Mapping
 
 from afterwhite import server
 from afterwhite.embeddings import FakeEmbedder
-from afterwhite.llm import FakeBackend
+from afterwhite.llm import FakeBackend, Meter, Usage
 from afterwhite.report import percentiles
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +49,15 @@ def report(runs: list[tuple[int, str, int, dict]]) -> str:
     return "\n".join(lines) + "\n목표(NFR2, 가정): first_message p50 3000ms, p95 6000ms"
 
 
+def cache_line(usages: list[Usage]) -> str:
+    read, write = sum(u.cache_read for u in usages), sum(u.cache_write for u in usages)
+    if not read and not write:
+        return "캐시(생성+기억 추출): 기록 없음(안 걸렸거나 이 백엔드가 알리지 않음)"
+    total = sum(u.input_tokens for u in usages)
+    return (f"캐시(생성+기억 추출): 읽은 호출 {sum(u.cache_read > 0 for u in usages)}/{len(usages)}건, "
+            f"입력 토큰 {total} 중 읽기 {read}({read / total:.0%}), 쓰기 {write}")
+
+
 async def main(argv: list[str] | None = None, env: Mapping[str, str] = os.environ) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rounds", type=int, default=1, help="시나리오 답장을 몇 번 돌릴지")
@@ -69,6 +78,8 @@ async def main(argv: list[str] | None = None, env: Mapping[str, str] = os.enviro
             raise SystemExit(str(e)) from None
         backend, selector, checker = server.make_models(settings)
         embedder = server.make_embedder(settings.embedder)
+
+    backend = Meter(backend)  # 방송 DB에는 캐시 칸이 없어 여기서 모은다
 
     from psycopg_pool import AsyncConnectionPool  # 선택 의존성
 
@@ -93,6 +104,7 @@ async def main(argv: list[str] | None = None, env: Mapping[str, str] = os.enviro
     if args.fake:
         print("가짜 모델 실행: 아래 수치는 NFR2 측정값이 아니다")
     print(report(runs) if runs else "실행 기록이 없습니다")
+    print(cache_line(backend.usages))
 
 
 if __name__ == "__main__":

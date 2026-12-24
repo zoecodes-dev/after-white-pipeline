@@ -18,7 +18,7 @@ from afterwhite import broadcast, guard, replies, server
 from afterwhite.broadcast import BroadcastStore, Event, Hub
 from afterwhite.embeddings import FakeEmbedder
 from afterwhite.ingest import ingest
-from afterwhite.llm import FakeBackend
+from afterwhite.llm import FakeBackend, Usage
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED = json.loads((ROOT / "seed" / "canon.json").read_text(encoding="utf-8"))
@@ -359,13 +359,22 @@ def test_measure_report_counts_unsent_first_messages(runs, line):
     assert line in load_measure_script().report(runs).splitlines()
 
 
+@pytest.mark.parametrize("usages,line", [
+    ([Usage(2000, 50, cache_write=1500), Usage(2000, 50, cache_read=1500)],
+     "캐시(생성+기억 추출): 읽은 호출 1/2건, 입력 토큰 4000 중 읽기 1500(38%), 쓰기 1500"),
+    ([Usage(2000, 50)], "캐시(생성+기억 추출): 기록 없음(안 걸렸거나 이 백엔드가 알리지 않음)"),
+])
+def test_measure_reports_cache_reads(usages, line):
+    assert load_measure_script().cache_line(usages) == line
+
+
 def test_measure_script_runs_with_a_fake_model(seeded, capsys):
     script = load_measure_script()
     asyncio.run(script.main(["--fake", "--rounds", "1"], {"MEASURE_DATABASE_URL": seeded}))
     out = capsys.readouterr().out
     for stage in ("first_message", "select", "search", "generate", "check", "send"):
         assert stage in out
-    assert "p95" in out and "시청자 10명" in out
+    assert "p95" in out and "시청자 10명" in out and "캐시(생성+기억 추출)" in out
 
 
 def test_frame_carries_member_time_of_sent_at():
