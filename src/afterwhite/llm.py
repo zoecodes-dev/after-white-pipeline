@@ -60,6 +60,7 @@ async def _run_cli(args: list[str], env: dict, timeout: float, cwd: str | None =
     """
     proc = await asyncio.create_subprocess_exec(
         *args, cwd=cwd, env=env,
+        stdin=asyncio.subprocess.DEVNULL,  # 물려주면 CLI가 입력을 기다리느라 늦게 시작한다
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
     )
     assert proc.stdout is not None and proc.stderr is not None
@@ -107,7 +108,8 @@ class ClaudeCLIBackend(_CLIBase):
     """`claude -p --output-format stream-json --include-partial-messages`.
 
     - `--bare`는 쓰지 않는다. bare 모드는 구독 로그인을 쓰지 않고 API 키를 요구한다.
-    - 도구는 모두 끈다(`--tools ""`). 멤버가 파일을 읽거나 명령을 실행할 일은 없다.
+    - 도구는 모두 끈다. `--tools ""`는 기본 도구만 꺼서, 계정에 연결된 MCP 도구는
+      `--strict-mcp-config`로 막는다. 멤버가 파일을 읽거나 명령을 실행할 일은 없다.
     - 프로세스를 매번 새로 띄우므로 지연 측정값에 CLI 시작 시간이 섞인다.
       지연 수치는 API 백엔드로 따로 잰다.
     """
@@ -124,6 +126,7 @@ class ClaudeCLIBackend(_CLIBase):
             "--include-partial-messages",
             "--verbose",
             "--tools", "",
+            "--strict-mcp-config",
             "--no-session-persistence",
             "--setting-sources", "",
         ]

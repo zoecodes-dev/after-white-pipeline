@@ -39,6 +39,24 @@ def test_raw_log_keeps_every_stdout_line_and_stderr(tmp_path):
     assert "경고" in raw
 
 
+def test_cli_does_not_wait_on_our_stdin(tmp_path):
+    """열린 표준 입력을 물려주면 claude -p가 입력을 기다린 뒤에야 시작한다."""
+    path = tmp_path / "fakecli"
+    path.write_text("""#!/bin/sh\nread x && got=입력 || got=없음\nprintf '{"type":"result","result":"%s"}\\n' "$got"\n""",
+                    encoding="utf-8")
+    path.chmod(path.stat().st_mode | stat.S_IXUSR)
+    r, w = os.pipe()
+    os.write(w, b"line\n")
+    saved = os.dup(0)
+    try:
+        os.dup2(r, 0)
+        assert asyncio.run(_collect(ClaudeCLIBackend(binary=str(path)))) == "없음"
+    finally:
+        os.dup2(saved, 0)
+        for fd in (saved, r, w):
+            os.close(fd)
+
+
 def test_nonzero_exit_raises_with_stderr(tmp_path):
     b = CodexCLIBackend(binary=_fake_cli(tmp_path, [], stderr="Not logged in", code=1))
     with pytest.raises(RuntimeError, match="Not logged in"):

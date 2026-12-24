@@ -117,3 +117,12 @@ def test_missing_usage_stays_unknown():
     assert run(openai) == ("", [])
     assert run(gemini) == ("안녕", [])
     assert run(FakeBackend("안녕")) == ("안녕", [])
+
+
+def test_claude_cli_loads_no_tools_or_mcp_servers():
+    """--tools ""는 기본 도구만 끈다. MCP까지 막지 않으면 연결된 도구 정의가 호출마다 실린다."""
+    from afterwhite.llm import ClaudeCLIBackend
+
+    args = ClaudeCLIBackend("sonnet")._args("카드", "답장")
+    assert args[args.index("--tools") + 1] == ""
+    assert "--strict-mcp-config" in args and "--mcp-config" not in args
