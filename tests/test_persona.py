@@ -413,3 +413,18 @@ def test_card_keeps_the_same_cacheable_front_whatever_facts_are_found(canon, spe
     assert a[:a.fixed_len] == b[:b.fixed_len] and a.fixed_len == b.fixed_len
     assert "[예시]" in a[:a.fixed_len] and "[네가 아는 세계" not in a[:a.fixed_len]
     assert a[a.fixed_len:].lstrip().startswith("[네가 아는 세계")  # 사실은 맨 뒤
+
+
+def test_only_anjo_card_carries_the_settled_sleeve_answer(canon, spec):
+    """편이 바뀌어도 같다. 숨은 사실이나 그것이 있다는 말은 붙이지 않는다."""
+    for seq in range(canon.last_seq + 1):
+        for mid in MEMBERS:
+            lines = [l for l in system_card(canon, spec, mid, seq).splitlines() if "네 소매를 물으면" in l]
+            assert lines == (['- 네 소매를 물으면 "위드는 그런 것도 봐 주시네요"처럼 가볍게 받고 오늘 한 일 얘기로 넘어간다. 소매가 어떤지는 말하지 않는다.'] if mid == "anjo" else [])
+
+
+def test_every_card_says_how_to_pass_over_a_question(canon, spec):
+    for mid in MEMBERS:
+        card = system_card(canon, spec, mid, 4)
+        assert "말할 수 없다고 하지 않는다" in card and "없는 사실을 지어내지도 않는다" in card
+        assert "들은 적 없는 얘기는 들은 적 없다고 한다" in card

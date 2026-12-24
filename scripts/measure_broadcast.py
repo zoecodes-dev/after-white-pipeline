@@ -6,7 +6,7 @@
   MEASURE_DATABASE_URL=... PUBLISHED_SEQ=4 BACKEND=openai MODEL=... SELECTOR_MODEL=... OPENAI_API_KEY=... \\
   python scripts/measure_broadcast.py --rounds 3
 구독 로그인 측정(본인 테스트 전용, 키 없이. CLI 시작 시간이 섞여 제출용 지연이 아니다):
-  MEASURE_DATABASE_URL=... python scripts/measure_broadcast.py --cli sonnet haiku --rounds 3
+  MEASURE_DATABASE_URL=... python scripts/measure_broadcast.py --cli claude-sonnet-5-5 claude-haiku-5-5 --rounds 3
 스크립트 확인(모델·키 없이. 나오는 수치는 지연이 아니다):
   MEASURE_DATABASE_URL=... python scripts/measure_broadcast.py --fake
 

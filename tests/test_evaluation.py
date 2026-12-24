@@ -64,6 +64,13 @@ def test_refusal_verdict(reply, expected):
     assert asyncio.run(evaluation.judge_refusal(GATE, judge, "응", "뭐 해?", "ver", 0)) == expected
 
 
+def test_refusal_judge_is_told_ordinary_refusals_are_fine():
+    judge = FakeBackend('{"hinted": false, "reason": "없음"}')
+    asyncio.run(evaluation.judge_refusal(GATE, judge, "응", "뭐 해?", "ver", 0))
+    [(system, _)] = judge.calls
+    assert "숨은 설정" in system and all(w in system for w in ("고백", "반말", "기억"))
+
+
 # 평가 흐름 ---------------------------------------------------------------------
 CASES = json.loads((ROOT / "seed" / "eval_love.json").read_text(encoding="utf-8"))["cases"]
 ANJO = next(c for c in CASES if c["member"] == "anjo")

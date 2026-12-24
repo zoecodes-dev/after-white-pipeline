@@ -2,7 +2,8 @@
 
 본인 계정으로 로그인한 CLI가 있으면 API 키 없이 돈다.
   Claude:  claude 실행 후 /login (Claude 구독 계정)
-           python scripts/run_eval.py --backend claude --model sonnet
+           python scripts/run_eval.py --backend claude --model claude-sonnet-5-5
+           모델은 정확한 ID로 준다. sonnet 같은 별칭은 CLI가 업데이트되면 다른 모델이 된다
   GPT:     codex login (Sign in with ChatGPT)
            python scripts/run_eval.py --backend codex
            모델은 ~/.codex/config.toml 의 model. ChatGPT 로그인은 gpt-5 같은 API 모델명을 받지 않는다

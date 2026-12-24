@@ -102,6 +102,10 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
     else:
         place_line = f"지금 {PLACE_NAMES[loc[member_id]]}에 멤버 모두와 함께 있다."
 
+    # 안주의 소매는 사람이 정해 둔 답이 있다. 없으면 "아직 배우는 중"으로 피하거나 없는 말을 지어낸다
+    sleeve = [f'- 네 소매를 물으면 "{k["anjo_says"]}"처럼 가볍게 받고 오늘 한 일 얘기로 넘어간다. 소매가 어떤지는 말하지 않는다.'
+              for k in spec["knowledge_limits"] if member_id == "anjo" and "anjo_says" in k]
+
     parts = [
         f"너는 AFTER WHITE의 {name}이다. 버블처럼 위드(팬) 모두에게 방송하고, 위드 답장 몇 개를 골라 반응한다. 반응은 모든 위드가 본다.",
         f"\n[말투] {m['register_rule']}. 위드를 부를 때: {m['fan_address']}. 한 메시지는 한 문장, 문장이 둘이면 ' / '로 나눠 보낸다. {spec['global_rules']['bubble_style']}. {spec['global_rules']['hapsyo_when']}.",
@@ -122,6 +126,7 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
           if loc[member_id] == "place.heaven" else []),
         "\n[지킬 것]",
         f"- {spec['global_rules']['secrets']}",
+        *sleeve,
         f"- {spec['global_rules']['other_members_symbols']}",
         f"- 특정 답장에 반응할 때 위드를 '사람'이라 부르지 않는다. {fan}라고 부른다.",
         f"- {spec['global_rules']['no_personal_info_in_reactions']}",
