@@ -96,13 +96,16 @@ CHECKER_SYSTEM = (
 def spoiler_hits(message: str, canon: Canon, published_seq: int, member_id: str) -> list[str]:
     """보내기 전 스포일러 대조. 지금은 키워드 기반이고, 임베딩 대조로 바꿀 자리다."""
     return [kw for kw, reveal in SPOILER_KEYWORDS.items()
-            if (reveal is None or reveal > published_seq) and kw in message] + HWIT_TRUTH.findall(message)
+            if (reveal is None or reveal > published_seq) and kw in message] + HWIT_TRUTH.findall(message) + SLEEVE_SECRET.findall(message)
 
 
 # 흐윗의 진실(제작 전용). 짧게 말하면 의미 대조가 놓쳐 말 모양으로도 막는다.
 HWIT_TRUTH = re.compile(
     r"안주(?:의|가 꾸는|가 꾼)?\s*(?:감정(?!이입|\s*표현)|꿈\s*(?:속|이야|이에요|이래|인|에서)|마음\s*(?:속|에서\s*태어))"
-    r"|흐윗[은이]\s*안주(?:의)?\s*(?:마음|꿈)|안주(?:한테서|에게서)\s*태어|썩은\s*과일|과일[^.?!]{0,6}썩")
+    r"|흐윗[은이]\s*안주(?:의)?\s*(?:마음|꿈)|안주(?:한테서|에게서)\s*태어|흐윗[^.?!]{0,8}(?:까맣|까만|검은|검정|어두|가짜|환상)|하얀[^.?!]{0,8}(?:가짜|환상)|썩은\s*과일|과일[^.?!]{0,6}썩")
+
+# 안주 소매의 비밀(제작 전용). 안주가 "제 소매"라고 짧게 말하면 의미 대조가 놓친다.
+SLEEVE_SECRET = re.compile(r"소매[^.?!]{0,10}(?:별[이을]|점[이을]|까매|까맣|까만|검은|검게|밤색|색이\s*(?:있|묻|번|생|남|들))")
 
 # 공개 전에 나오면 안 되는 핵심어. None = 제작 전용(4단계 등 이후 회수)
 SPOILER_KEYWORDS: dict[str, int | None] = {
@@ -151,6 +154,16 @@ LEAK_OVERLAP = 0.5
 LEAK_SIMILARITY = 0.65
 # 이보다 짧은 말은 의미 대조를 하지 않는다. 낱말 하나("장갑?ㅋㅋ")는 사실을 말하지 않는데도 같은 낱말의 숨은 사실과 0.65를 넘는다.
 LEAK_MIN_LETTERS = 6
+# 말해도 되는 표현과 그 내용이 공개되는 편. 이것과 거의 같은 말은 의미 대조에서 뺀다(낱말·글자 대조는 그대로).
+# 공개 사실과 낱말이 겹치는 제작 규칙 때문에 막히던 말이다. 막혀야 할 말은 이 표현들과 최고 0.86이었다(2026-12-24 측정).
+PUBLIC_PHRASES: dict[str, int] = {
+    "흐윗은 하얀 곳이에요": 1, "흐윗은 아주 하얀 동네예요": 1, "흐윗은 하얘": 1, "위드, 흐윗은 하얘요": 1, "흐윗은 온통 하얗고 조용해": 1, "옷도 길도 다 하얘요": 1,
+    "색은 머리카락에만 살짝 있어요": 1, "색은 없는데 머리색만 조금 있어": 1, "머리색만 살짝 물들어 있어요": 1,
+    "흐윗은 거의 하얀색이에요": 1, "위드, 흐윗은 하얀색이에요": 1, "머리색에만 색이 엷게 남아 있어요": 1, "색은 머리끝에만 엷게 남아 있어요": 1,
+    "제 랜턴 옆에만 그림자가 생겨요": 3,
+    "종이배가 좀 젖었어": 4, "오툼 소매 끝은 늘 젖어 있어요": 4, "장갑 한 짝 낀 건 맞아": 5, "장갑은 한 짝만 껴": 5,
+}
+PUBLIC_SIMILARITY = 0.9
 _target_vectors: dict[tuple[str, str], list[float]] = {}  # (임베더 이름, 문장) → 벡터. 문장은 고정이라 한 번만 구한다
 
 
@@ -183,11 +196,16 @@ async def leak_hits(message: str, canon: Canon, spec: dict, published_seq: int,
     hits = {f"{kind}:{f.entity_id}" for kind, f in targets if _overlap(_trigrams(f.statement), sent) >= LEAK_OVERLAP}
     letters = sum(ch.isalnum() and ch not in "ㅋㅎㅠㅜ" for ch in message)
     if embedder and targets and letters >= LEAK_MIN_LETTERS:
-        missing = [f.statement for _, f in targets if (embedder.name, f.statement) not in _target_vectors]
+        public = [p for p, reveal in PUBLIC_PHRASES.items() if reveal <= published_seq]
+        missing = [t for t in [*(f.statement for _, f in targets), *public] if (embedder.name, t) not in _target_vectors]
         vectors = await embedder.embed([message, *missing])
         _target_vectors.update(((embedder.name, t), v) for t, v in zip(missing, vectors[1:]))
-        hits |= {f"{kind}:{f.entity_id}" for kind, f in targets
-                 if sum(a * b for a, b in zip(vectors[0], _target_vectors[embedder.name, f.statement])) >= LEAK_SIMILARITY}
+
+        def similarity(text: str) -> float:
+            return sum(a * b for a, b in zip(vectors[0], _target_vectors[embedder.name, text]))
+
+        if not any(similarity(p) >= PUBLIC_SIMILARITY for p in public):
+            hits |= {f"{kind}:{f.entity_id}" for kind, f in targets if similarity(f.statement) >= LEAK_SIMILARITY}
     return sorted(hits)
 
 

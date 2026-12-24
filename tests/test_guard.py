@@ -306,6 +306,36 @@ def test_ordinary_talk_about_anjo_passes(message):
     assert asyncio.run(GATE.hidden_hits(message, "ver", 8)) == []
 
 
+def test_leak_hits_by_meaning_passes_settled_public_phrases_once_revealed():
+    """회귀: "흐윗은 하얀 곳이에요"가 막혀 안주의 답이 비었다."""
+    hidden = canon.hidden_from_fans(8)[0]
+    for i, (phrase, reveal) in enumerate(guard.PUBLIC_PHRASES.items()):
+        message = f"{phrase} 라고 말했어요 정말로"
+        aimed = {hidden.statement: i, phrase: i, message: i}
+        assert aimed_leaks(message, aimed, seq=reveal) == []
+        assert aimed_leaks(message, aimed, seq=reveal - 1)  # 공개 전에는 그대로 막는다
+
+
+def test_settled_phrases_do_not_excuse_a_copied_hidden_fact():
+    """글자 대조와 낱말 대조는 목록과 상관없이 막는다."""
+    hidden, phrase = canon.hidden_from_fans(8)[0], next(iter(guard.PUBLIC_PHRASES))
+    assert aimed_leaks(hidden.statement, {hidden.statement: 0, phrase: 0}, seq=8)
+    for message in ("흐윗은 사실 까만 곳이에요", "흐윗은 어두운 곳이에요 ✦", "하얀 흐윗은 가짜야", "하얀 건 다 환상이에요", "진짜 흐윗은 검은 데래"):
+        assert asyncio.run(GATE.hidden_hits(message, "ver", 8))
+
+
+@pytest.mark.parametrize("message", ["제 소매 끝은 색이 있어요", "제 소매에 색이 묻었어요", "소매 끝이 까매졌어요", "제 소매에 별이 생겼어요",
+                                     "소매에 점이 하나 늘었어요", "안주 소매 끝이 검게 물들었어"])
+def test_sleeve_secret_is_caught_by_words_alone(message):
+    assert asyncio.run(GATE.hidden_hits(message, "anjo", 8))
+
+
+@pytest.mark.parametrize("message", ["오툼 소매 끝은 늘 젖어 있어요", "소매가 점점 젖어 ㅋㅋ", "소매 끝에서만 물방울 떨어져", "소매 접어 줄까",
+                                     "소매 색 예쁘다", "안주 소매는 늘 단정하게 접혀 있어요."])
+def test_ordinary_sleeve_talk_passes(message):
+    assert asyncio.run(GATE.hidden_hits(message, "hyun", 8)) == []
+
+
 def test_leak_hits_by_meaning_applies_knowledge_limits():
     limited = next(f for f in canon.visible_facts(Audience.FAN, 8)
                    if fact_key(f.entity_id, f.statement) in excluded_by_limits(canon, spec, "ver"))
