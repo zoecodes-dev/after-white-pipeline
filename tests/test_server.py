@@ -394,6 +394,48 @@ def test_measure_script_runs_on_the_subscription_cli(seeded, capsys, monkeypatch
     assert "claude" not in server.SERVER_BACKENDS
 
 
+def load_demo_script():
+    module_spec = importlib.util.spec_from_file_location("demo", ROOT / "scripts" / "demo_cli.py")
+    script = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(script)
+    return script
+
+
+def test_demo_script_opens_only_on_this_computer(monkeypatch):
+    """구독 CLI는 본인 녹화용이다. 주소를 바꾸는 옵션이 없고 서버 설정은 계속 CLI를 거절한다."""
+    script, opened = load_demo_script(), {}
+    monkeypatch.setattr(script.uvicorn, "run", lambda app, **kwargs: opened.update(kwargs))
+    monkeypatch.setattr(script, "make_app", lambda url, seq: "app")
+    script.main(["--port", "8123"], {"DEMO_DATABASE_URL": "postgresql:///demo"})
+    assert opened == {"host": "127.0.0.1", "port": 8123}
+    with pytest.raises(SystemExit):
+        script.main(["--host", "0.0.0.0"], {"DEMO_DATABASE_URL": "postgresql:///demo"})
+    for env in ({}, {"DEMO_DATABASE_URL": "postgresql:///x", "DATABASE_URL": "postgresql:///x"}):
+        with pytest.raises(SystemExit):
+            script.main([], env)
+    assert "claude" not in server.SERVER_BACKENDS
+
+
+def test_demo_script_answers_a_reply_with_longer_limits(seeded, monkeypatch):
+    script = load_demo_script()
+    for module, name in ((replies, "BATCH_WAIT_S"), (replies, "SELECT_TIMEOUT_S"), (broadcast, "SEARCH_TIMEOUT_S")):
+        monkeypatch.setattr(module, name, getattr(module, name))  # 스크립트가 바꾼 값을 시험 뒤에 되돌린다
+    monkeypatch.setattr(script.server, "build_station", server.build_station)
+    monkeypatch.setattr(script, "ClaudeCLIBackend",
+                        lambda model: FakeBackend('{"picks": [1]}' if "haiku" in model else "아 잠깐 / 오늘도 왔어"))
+    monkeypatch.setattr(script, "make_embedder", lambda name: FakeEmbedder())
+    monkeypatch.setattr(script, "BATCH_WAIT_S", 0.05)
+    with TestClient(script.make_app(seeded, 4)) as client:
+        station = client.app.state.station
+        assert station.timeouts == script.TIMEOUTS and station.published_seq == 4
+        assert client.post("/replies", json={"fan_id": str(uuid.uuid4()), "to_member": "ver", "body": "안녕"}).json() == {"accepted": True}
+        for _ in range(100):
+            if station.said["ver"]:
+                break
+            time.sleep(0.05)
+        assert station.said["ver"][0] == "아 잠깐 / 오늘도 왔어"
+
+
 def test_frame_carries_member_time_of_sent_at():
     frame = server._frame(Event(7, "otum", "응", "2026-12-12T22:00:00+09:00"))
     band = json.loads(frame.split("data: ")[1])["band"]
