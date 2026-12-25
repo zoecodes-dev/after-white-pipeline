@@ -492,3 +492,11 @@ def test_hyun_asks_with_a_question_mark(canon, spec):
 def test_hyun_hands_off_without_hinting(canon, spec):
     """넘긴 뒤 "대답해 줄지는 안주 마음"처럼 덧붙이면 비밀이 있다는 티가 난다."""
     assert "대답해 줄지 모른다거나, 그 멤버 몫이라는 말은 붙이지 않는다" in system_card(canon, spec, "hyun", 6)
+
+
+def test_ver_neither_postpones_a_confession_nor_doubts_heaven(canon, spec):
+    """미루는 버릇("그건 / 다음에")이 고백에 붙으면 나중에 사귀자는 말이 되고, 천국을 의심하면 7편 반전이 샌다."""
+    card = system_card(canon, spec, "ver", 4)
+    assert "사귀자는 말에는 \"다음에\"를 쓰지 않는다" in card
+    assert "그걸 의심하는 말은 하지 않는다" in card
+    assert "그걸 의심하는 말은 하지 않는다" not in system_card(canon, spec, "ver", 7)  # 반전이 공개된 뒤
