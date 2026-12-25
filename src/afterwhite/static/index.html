@@ -65,6 +65,7 @@ const NAMES = { ver: "베르", hyun: "현", otum: "오툼", hiems: "히엠", anj
 const feed = document.getElementById("feed"), latency = document.getElementById("latency");
 const fanId = localStorage.fanId || (localStorage.fanId = crypto.randomUUID());
 let sentAt = null;   // 보낸 뒤 첫 멤버 메시지까지 걸린 시간을 재는 시작점
+let shownAt = 0;     // 마지막 멤버 메시지를 띄운(띄울) 시각
 
 function add(kind, who, text) {
   const row = document.createElement("div"), key = kind + who;
@@ -80,7 +81,10 @@ function add(kind, who, text) {
 const stream = new EventSource("/stream");
 stream.addEventListener("message", (e) => {
   const m = JSON.parse(e.data);
-  add("member", m.member_id, m.body);
+  // 한꺼번에 쏟아지지 않게 그 말을 치는 만큼 띄운다. 첫 메시지는 바로 뜬다
+  const now = performance.now();
+  shownAt = Math.max(now, shownAt + Math.min(700 + 70 * m.body.length, 3000));
+  setTimeout(() => add("member", m.member_id, m.body), shownAt - now);
   if (m.band) document.getElementById("band").textContent = m.band.label;
   if (sentAt !== null) { latency.textContent = `첫 메시지 ${Math.round(performance.now() - sentAt)}ms`; sentAt = null; }
 });
