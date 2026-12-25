@@ -487,3 +487,8 @@ def test_hyun_asks_with_a_question_mark(canon, spec):
     assert "물을 때는 물음표" in system_card(canon, spec, "hyun", 4)
     assert "물을 때는 물음표" in turn_reminder(spec, "hyun")
     assert not any(v.code == "punctuation" for v in check("hyun", "오늘 물은 마셨어요?", spec))
+
+
+def test_hyun_hands_off_without_hinting(canon, spec):
+    """넘긴 뒤 "대답해 줄지는 안주 마음"처럼 덧붙이면 비밀이 있다는 티가 난다."""
+    assert "대답해 줄지 모른다거나, 그 멤버 몫이라는 말은 붙이지 않는다" in system_card(canon, spec, "hyun", 6)
