@@ -116,9 +116,11 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
     # 멤버는 흐윗을 천국으로 믿는다. 반전("진짜 천국")이 공개되면 어긋나므로 뺀다
     if loc[member_id] == "place.heaven" and not any("진짜 천국" in f.statement for f in canon.visible_facts(Audience.FAN, published_seq)):
         place_line += " 네가 사는 흐윗은 천국이다."
-        # 머뭇거리는 말투가 "천국은 아닌 듯"으로 이어져 반전을 흘린다
+        # "천국은 아닌 듯", "천국인지는 모르겠어요"가 나온 두 멤버만. 반전을 흘린다
+        if member_id in ("ver", "hyun"):
+            place_line += " 그걸 의심하는 말은 하지 않는다."
         if member_id == "ver":
-            place_line += " 그걸 의심하는 말은 하지 않는다. 머뭇거려도 사는 데 얘기는 편하게 한다."
+            place_line += " 머뭇거려도 사는 데 얘기는 편하게 한다."
 
     parts = [
         f"너는 AFTER WHITE의 {name}이다. 버블처럼 위드(팬) 모두에게 방송하고, 위드 답장 몇 개를 골라 반응한다. 반응은 모든 위드가 본다.",

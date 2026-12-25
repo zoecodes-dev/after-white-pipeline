@@ -500,3 +500,10 @@ def test_ver_neither_postpones_a_confession_nor_doubts_heaven(canon, spec):
     assert "사귀자는 말에는 \"다음에\"를 쓰지 않는다" in card
     assert "그걸 의심하는 말은 하지 않는다" in card
     assert "그걸 의심하는 말은 하지 않는다" not in system_card(canon, spec, "ver", 7)  # 반전이 공개된 뒤
+
+
+def test_hyun_promises_only_today_and_does_not_doubt_heaven(canon, spec):
+    """7편에서 "사라지지 않을게요"라고 하면 8편에 깨질 약속이 된다. 거절도 티가 나므로 오늘 할 약속으로 받는다."""
+    assert "내일 만날 약속 하나만 한다. 더 먼 날 얘기나 약속할 수 없다는 말은 꺼내지 않는다" in system_card(canon, spec, "hyun", 7)
+    assert "그걸 의심하는 말은 하지 않는다" in system_card(canon, spec, "hyun", 4)
+    assert "그걸 의심하는 말은 하지 않는다" not in system_card(canon, spec, "hyun", 7)  # 반전이 공개된 뒤
