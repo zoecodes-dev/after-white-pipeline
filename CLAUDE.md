@@ -7,7 +7,6 @@
 - 작업은 `docs/units.md`의 bolt 단위로 한다. bolt를 시작할 때 계획을 먼저 보여주고 승인을 받은 뒤 구현한다.
 - 테스트를 먼저 쓴다. `pytest`가 항상 통과한 상태로 커밋한다.
 - 설계를 바꾸면 `EXPERIMENTS.md`(무엇을 봤나·가설·바꾼 것·결과·결정)에 한 줄 남긴다.
-- 핵심 함수(공개 범위 검색 SQL, 병렬 검색, 스트림 분할, RRF, 스포일러 검사)는 사람이 먼저 손으로 쓴다. 그 부분은 대신 쓰지 말고 리뷰만 한다.
 
 ## 바꾸면 안 되는 것
 - `seed/canon.json`, `seed/personas.json`이 기준이다. 코드가 명세를 따르고, 명세를 코드에 맞춰 바꾸지 않는다. 명세 변경은 사람이 결정한다.
@@ -19,7 +18,7 @@
 ## 명령
 - 설치: `python -m venv .venv && source .venv/bin/activate && pip install -e ".[dev,llm]"`
 - 테스트: `pytest -q`
-- 평가: `python scripts/run_eval.py --backend claude --model sonnet` (결과는 `runs/`)
+- 평가: `python scripts/run_eval.py --backend claude --model claude-sonnet-5-5` (결과는 `runs/`)
 
 ## 구조
 - `schema.sql` 정본·제작·팬 3층 + 세계 상태 + 방송 + 평가 기록

@@ -38,21 +38,10 @@ EXPERIMENTS.md, README.md, CLAUDE.md
 | 부분 | 도메인 결합 | 판단 |
 |---|---|---|
 | `llm.py` (`Backend`, API·CLI 어댑터, `_run_cli`, `FakeBackend`) | 낮음 (CLI 지시 문구만 캐릭터용) | 그대로 유지할 기반 |
-| `broadcast.split_messages_stream` | 낮음 | 일반 유틸. 사람이 손으로 쓰는 대상 |
+| `broadcast.split_messages_stream` | 낮음 | 일반 유틸 |
 | `broadcast.react`, `ReactionResult` | 중간 | 뼈대는 "조립→생성→분할→검사". 단계 삽입 필요 |
-| `broadcast.spoiler_hits` | 높음 | 교체 예정. 사람이 손으로 쓰는 대상 |
+| `broadcast.spoiler_hits` | 높음 | 교체 예정 |
 | `canon.py` | 중간 | "순번 기준 공개 범위" 패턴은 일반적, 필드는 IP 전용 |
 | `persona.py`, `checks.py`, `world.py` | 높음 | IP 전용. 외부에서 가져올 것 없음 |
 | `run_eval.py` | 중간 | 백엔드 선택·JSONL 기록 틀은 일반적, 케이스 형식은 전용 |
 | `schema.sql`의 `chunks`, `eval_runs`, `eval_results` | 낮음 | 검색·평가 파이프라인과 맞춰볼 접점 |
-
-## 사람이 먼저 손으로 쓰는 핵심 함수
-| 함수 | 현재 상태 |
-|---|---|
-| 공개 범위 검색 SQL | 없음 (`schema.sql:101-105` 주석만) |
-| 병렬 검색 | 없음 |
-| 스트림 분할 | `broadcast.py:42-52` 있음 |
-| RRF | 없음 |
-| 스포일러 검사 | `broadcast.py:55-73` 핵심어 버전 있음 |
-
-AI는 이 함수들을 대신 쓰지 않고 리뷰만 한다.

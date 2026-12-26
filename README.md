@@ -95,7 +95,7 @@
 | 백엔드 | 로그인 | 실행 |
 |---|---|---|
 | Claude | Claude Code에서 `/login` (Claude 구독) | `python scripts/run_eval.py --backend claude --model claude-sonnet-5-5` |
-| GPT | `codex login` (Sign in with ChatGPT) | `python scripts/run_eval.py --backend codex --model gpt-5` |
+| GPT | `codex login` (Sign in with ChatGPT) | `python scripts/run_eval.py --backend codex --model gpt-6.3-astra` |
 | Gemini | `agy` 실행 후 Google 계정 로그인 (Gemini CLI 개인 로그인은 종료) | `python scripts/run_eval.py --backend agy --model gemini-4-hydrogen-low` |
 
 - 두 경로 모두 **본인 테스트 전용**이다. 다른 사람이 쓰는 배포 데모는 API 키 백엔드로 돌린다.
