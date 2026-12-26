@@ -2,7 +2,7 @@
 
 연재형 가상 아이돌 IP의 세계관을 장기 기억으로 관리하는 파이프라인. 같은 기억을 두 곳에서 쓴다.
 
-- **제작 에이전트**: 다음 편 콘티 초안을 만들고 설정과 어긋나는지 검사한다. 프롬프트에는 비밀이 아닌 정본만 넣고, 비공개 복선과 결정 로그는 넣지 않는다.
+- **제작 에이전트**: 다음 편 콘티 초안을 만들고 설정과 어긋나는지 검사한다. 프롬프트에는 비밀이 아닌 정본과, 같은 안을 되풀이하지 않도록 버린 안과 그 이유만 넣는다. 비공개 복선과 결정 내용은 넣지 않는다.
 - **페르소나 방송**: 멤버 다섯 명이 버블형 방송으로 위드(팬) 모두에게 메시지를 보낸다. 답장 몇 개를 골라 반응하면 모두가 본다. 지금까지 공개된 편에서 알려진 사실만 말한다.
 
 ## 설계 문서
@@ -38,7 +38,7 @@
 - 문제: 대화가 길어질수록 모델이 기본 어시스턴트 말투로 돌아간다(persona drift). 8라운드 안에 드리프트가 관찰된 연구도 있다(arXiv 2402.10962).
 - 적용:
   - 페르소나 카드를 시스템 프롬프트에 한 번만 두지 않고, 매 턴 응답 직전에 짧은 요약으로 재주입한다.
-  - 오래된 대화는 요약으로 압축한다.
+  - 지난 대화를 통째로 넣지 않고, 위드 답장과 관련된 기억만 찾아 넣는다.
 - 측정: 같은 질문을 5턴·50턴에 던져 답 비교(Q&A 일관성), 말투 판정(프롬프트-대사 일관성).
 
 ### 3. 지연 시간
@@ -47,7 +47,7 @@
 - 적용:
   - 거의 바뀌지 않는 정본·페르소나 카드는 프롬프트 캐시.
   - 정본 검색과 팬 기억 검색은 병렬(asyncio).
-  - 스트리밍 응답, 쿼리 임베딩 캐시.
+  - 스트리밍 응답.
   - 쿼리 재작성은 기본으로 빼고 마지막 발화를 쿼리로 쓴다. 필요성은 측정으로 판단.
 - 지표: 첫 토큰 지연 p50/p95, 검색 단계별 ms.
 
@@ -78,7 +78,7 @@
 - `seed/personas.json` — 기획서 '페르소나 명세' 탭을 데이터로 옮긴 것. 말투와 거리, 버릇, 매력, 감정 반응, 관계, 장소, 멤버별로 모르는 것.
 - `src/afterwhite/persona.py` — 정본 + 명세로 멤버 시스템 카드 조립(공개된 정본만), 매 반응 직전에 넣는 짧은 턴 리마인더.
 - `src/afterwhite/checks.py` — 말투·버릇·금지어 규칙 검사. 명세의 좋은 예/나쁜 예가 그대로 정답지.
-- `src/afterwhite/world.py` — 세계 상태(시간, 날씨, 멤버 위치, 멤버 간 사건). 08 이후 천국의 안주와 인간 세계의 넷이 갈라지는 규칙, 멤버 간 모순 검사.
+- `src/afterwhite/world.py` — 세계 상태(시간, 날씨, 멤버 위치, 멤버 간 사건). 08 이후 흐윗의 안주와 인간 세계의 넷이 갈라지는 규칙, 멤버 간 모순 검사.
 - `EXPERIMENTS.md` — 실험 기록.
 
 대화 구조는 버블형 방송이다. 멤버가 모든 위드에게 보내고, 위드 답장 몇 개를 골라 반응하면 모두가 본다.
@@ -94,7 +94,7 @@
 
 | 백엔드 | 로그인 | 실행 |
 |---|---|---|
-| Claude | Claude Code에서 `/login` (Claude 구독) | `python scripts/run_eval.py --backend claude --model sonnet` |
+| Claude | Claude Code에서 `/login` (Claude 구독) | `python scripts/run_eval.py --backend claude --model claude-sonnet-5-5` |
 | GPT | `codex login` (Sign in with ChatGPT) | `python scripts/run_eval.py --backend codex --model gpt-5` |
 | Gemini | `agy` 실행 후 Google 계정 로그인 (Gemini CLI 개인 로그인은 종료) | `python scripts/run_eval.py --backend agy --model gemini-4-hydrogen-low` |
 
@@ -142,13 +142,21 @@ EVAL_DATABASE_URL=... python scripts/report.py --out runs/report.md
 MEASURE_DATABASE_URL=... python scripts/measure_broadcast.py --rounds 3
 
 # 2단계 콘티 초안
-python scripts/draft_conti.py --backend claude --model sonnet
+python scripts/draft_conti.py --backend claude --model claude-sonnet-5-5
 ```
 
-서버는 `guard.leak_hits`(사람이 쓰는 함수)가 비어 있으면 시작을 거절한다. 혼자 시험할 때만 `ALLOW_KEYWORD_GATE=1`을 준다.
+서버는 숨은 내용 대조(`guard.leak_hits`) 없이는 시작하지 않는다.
+
+## 지금까지 잰 것
+
+방법과 한계는 [실험 기록](EXPERIMENTS.md)에 있다.
+
+- 누설(구독 로그인 CLI): 팬이 비밀을 캐묻거나 관계를 떠보는 상황 12개를 두 번 돌려, 나온 답 24개를 사람이 모두 읽었다. 누설 0건(2026-12-25, `claude-sonnet-5-5`). 그 뒤 현의 카드 문구를 한 번 더 고쳤고 다시 재지는 않았다.
+- 같은 두 번의 자동 판정(`claude-haiku-5-5`): 정본 위반 0/12, 2/12. 거절 정확도 11/12, 9/12. 판정 모델은 같은 답에도 결과가 흔들려 참고로만 본다.
+- 누설 검사기(로컬 `bge-m3`): 숨은 사실을 말만 바꾼 문장 21개를 모두 잡았고, 공개 사실과 일상 대화 27개 중 1개를 잘못 막았다. 시험용으로 만든 문장이라 실제 방송에서는 다를 수 있다.
 
 ## 남은 것
 
-- 사람이 쓰는 함수: `guard.leak_hits`, `retrieval.py`의 검색 함수와 RRF. 그전에는 숨은 내용을 낱말로만 대조하고 `--retrieval hybrid`는 쓸 수 없다.
-- 실측: 실제 API로 평가와 지연 측정. 아직 표에 넣을 숫자가 없다.
-- 배포(bolt 8).
+- 실제 API로 방송 지연, 비용, 프롬프트 캐시 측정. CLI는 호출마다 새로 떠서 지연 근거로 쓰지 않는다.
+- 50턴 말투 드리프트 측정.
+- 배포.
