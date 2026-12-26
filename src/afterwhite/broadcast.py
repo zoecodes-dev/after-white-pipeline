@@ -28,7 +28,7 @@ from .life import KST, current_band, open_members, time_label
 from .llm import Backend, Meter, OnUsage
 from .memory import Memory, Recall, asks_to_be_remembered, talk_lines
 from .persona import system_card, touches_fear, turn_reminder
-from .replies import Reply, ReplyIntake, choose
+from .replies import MERGE_MAX, Reply, ReplyIntake, choose, join
 from .retrieval import FactSource
 from .world import MemberEvent, resolve_locations
 
@@ -96,12 +96,15 @@ ASKS_ABOUT_DAY = re.compile(r"뭐\s*(?:하|했|해(?!\s*[줄주]))|오늘(?:은|
 ASKS_FAN = re.compile(r"\?|위드[^/]*(?:세요|시죠|나요|까요|래요)[^가-힣/]*(?:/|$)")  # 안주는 "괜찮으세요 ✦"처럼 물음표 없이도 묻는다
 
 
+ASKS_WHAT_FAN_SAID = re.compile(r"(?:내가|나|제가|저).*(?:했지|했게|했더라|했는지|됐는지|기억|뭐라)|말해\s*(?:줬|주었)|말했(?:잖|는데|어)")
+
+
 def talk_notes(answers: list[str], fan_reply: str) -> str:
     """멤버가 최근에 한 답을 세어 이번 답에 줄 도움말. "가끔 물어봐" 같은 부탁은 지켜지지 않아 코드가 때를 정한다."""
     asked, notes = [ASKS_FAN.search(a) is not None for a in answers], []
     if len(asked) >= 3 and not any(asked[-3:]):
         notes.append("이번에는 답한 뒤 위드에 대해 하나 물어본다. 방금 한 얘기에서 이어지는 것으로, 물음표를 붙인다.")
-    elif len(asked) >= 2 and all(asked[-2:]):
+    elif asked and asked[-1]:
         notes.append("이번에는 되묻지 않고 네 얘기로 끝낸다.")
     # shortcut: 앞 두 글자가 같으면 한 낱말로 본다("랜턴이", "랜턴"). 엉뚱하게 묶이면 형태소 분석기로 바꾼다
     used = Counter(head for a in answers[-5:] for head in {w[:2] for w in re.findall(r"[가-힣]{2,}", a)} - COMMON_HEADS)
@@ -128,6 +131,10 @@ def build_prompt(fan_reply: str, spec: dict, member_id: str, recall: Recall | No
             "위드가 이미 말했다고 하면 여기서 다시 찾아본다. 돌려 말했을 수도 있다. 없으면 우기지 말고 네가 놓쳤다고 한다.\n"
             f"{talk_lines(recall.recent, '너')}\n\n" if recall and recall.recent else "")
     notes = talk_notes([answer for _, answer in recall.recent], fan_reply) if recall else ""
+    if recall and recall.recent and ASKS_WHAT_FAN_SAID.search(fan_reply):
+        # 멤버가 자기 말을 위드가 한 말로 옮긴 적이 있다
+        said = " / ".join(" ".join(r.split()) for r, _ in recall.recent)
+        notes = f"위드가 한 말은 이것뿐이다. 여기 없는 것을 위드가 했다고 하지 않는다: {said}\n{notes}"
     scene = next((s["says"] for s in spec["members"][member_id].get("seen_scenes", ()) if any(w in fan_reply for w in s["words"])), None)
     seen = f"[위드가 영상에서 본 장면] 위드가 이미 본 일이다. 이렇게 답한다: {scene}\n\n" if scene else ""
     when = f"[지금] {time_label(location or 'place.heaven', now)}\n\n" if now else ""
@@ -299,6 +306,13 @@ class BroadcastStore:
                 (member_id, reply_id, reply_rank, published_seq))
             return (await cursor.fetchone())[0]
 
+    async def link(self, run_id: int, reply: Reply) -> None:
+        """이어 보낸 답장들을 답을 받는 마지막 답장에 묶는다. 다음 대화에서 한 번의 말로 읽힌다."""
+        async with self.pool.connection() as conn, conn.transaction():
+            await conn.execute("UPDATE fan_replies SET merged_into = %s WHERE reply_id = ANY(%s)",
+                               (reply.reply_id, list(reply.parts)))
+            await conn.execute("UPDATE broadcast_runs SET reply_id = %s WHERE run_id = %s", (reply.reply_id, run_id))
+
     async def save_message(self, run_id: int, member_id: str, published_seq: int, body: str,
                            reply_id: int) -> Event:
         async with self.pool.connection() as conn:
@@ -416,37 +430,68 @@ class Station:
         member_id, seq = reply.to_member, self.published_seq
         started, wait_ms = time.perf_counter(), _since(selected)
         run_id = await self.store.start_run(member_id, reply.reply_id, rank, seq)
+        if reply.parts:
+            await self.store.link(run_id, reply)
         meter = Meter(self.backend)  # 생성과 기억 추출의 토큰을 함께 센다
         memory = self.memory(meter) if self.memory else None
         first_message: float | None = None
 
         async def send(message: str) -> None:
             nonlocal first_message
+            if more.items:  # 막 더 온 말이 있다. 이 답은 내보내지 않고 다시 쓴다
+                raise asyncio.CancelledError
+            self.intake.unfollow(reply)  # 여기서부터 온 말은 다음 답장이다
             await self.hub.publish(
                 lambda: self.store.save_message(run_id, member_id, seq, message, reply.reply_id))
             if first_message is None:
                 first_message = _since(selected)
 
+        async def answer() -> ReactionResult:
+            try:
+                now = self.clock()
+                # 두려움은 계기가 있을 때만, 그것도 매번은 아니게 연다
+                triggered = (touches_fear(reply.body, self.spec["members"][member_id])
+                             or member_id in open_members(self.canon.episodes, seq, self.published_at, now))
+                fear_open = triggered and self.rng.random() < FEAR_OPEN_P
+                # shortcut: 상황은 시간대와 두려움만 본다. 답장 종류·사건 태그 분류는 아직 없다
+                situation = Situation(time=current_band(now).time_tag, event="idle", fan_reply="none",
+                                      leak_ok=fear_open)
+                examples = select_examples(self.bank, member_id, situation, seq, list(self.shown[member_id]),
+                                           k=self.examples_k)
+                self.shown[member_id].extendleft(e.id for e in examples)
+                return await react(
+                    meter, self.canon, self.spec, member_id, seq, reply.body, source=self.source,
+                    recall=memory.recall(member_id, seq, reply.fan_id, reply.body) if memory else None,
+                    gate=self.guard.gate(member_id, seq, reply.body), on_message=send, regenerate=1, timeouts=self.timeouts, now=now,
+                    today=self.today() if self.today else (), examples=examples,
+                    recent_texts=list(self.said[member_id]), fear_open=fear_open)
+            except Exception as e:  # 조립 실패 등. 빈 방송이 아니라 기록으로 남긴다
+                return ReactionResult(member_id, error=f"{type(e).__name__}: {e}")
+
+        more = self.intake.follow(reply)
         try:
-            now = self.clock()
-            # 두려움은 계기가 있을 때만, 그것도 매번은 아니게 연다
-            triggered = (touches_fear(reply.body, self.spec["members"][member_id])
-                         or member_id in open_members(self.canon.episodes, seq, self.published_at, now))
-            fear_open = triggered and self.rng.random() < FEAR_OPEN_P
-            # shortcut: 상황은 시간대와 두려움만 본다. 답장 종류·사건 태그 분류는 아직 없다
-            situation = Situation(time=current_band(now).time_tag, event="idle", fan_reply="none",
-                                  leak_ok=fear_open)
-            examples = select_examples(self.bank, member_id, situation, seq, list(self.shown[member_id]),
-                                       k=self.examples_k)
-            self.shown[member_id].extendleft(e.id for e in examples)
-            result = await react(
-                meter, self.canon, self.spec, member_id, seq, reply.body, source=self.source,
-                recall=memory.recall(member_id, seq, reply.fan_id, reply.body) if memory else None,
-                gate=self.guard.gate(member_id, seq, reply.body), on_message=send, regenerate=1, timeouts=self.timeouts, now=now,
-                today=self.today() if self.today else (), examples=examples,
-                recent_texts=list(self.said[member_id]), fear_open=fear_open)
-        except Exception as e:  # 조립 실패 등. 빈 방송이 아니라 기록으로 남긴다
-            result = ReactionResult(member_id, error=f"{type(e).__name__}: {e}")
+            while True:
+                if len(reply.parts) + 1 >= MERGE_MAX:  # 계속 이어 보내도 답은 나가게 한다
+                    self.intake.unfollow(reply)
+                job, arrived = asyncio.create_task(answer()), asyncio.create_task(more.arrived.wait())
+                try:
+                    await asyncio.wait({job, arrived}, return_when=asyncio.FIRST_COMPLETED)
+                    if not more.items:
+                        result = await job
+                        break
+                finally:
+                    arrived.cancel()
+                    job.cancel()
+                    await asyncio.gather(job, arrived, return_exceptions=True)
+                joined = await join(self.guard, member_id, seq, [reply, *more.take()])
+                if joined is None:  # 묶어 보니 반응하면 안 되는 말이다. 티 내지 않는다
+                    result = ReactionResult(member_id, error="excluded")
+                    break
+                if joined.reply_id != reply.reply_id:
+                    reply = joined
+                    await self.store.link(run_id, reply)
+        finally:
+            self.intake.unfollow(reply)
         for name, error in (("검색", result.search_error), ("회상", result.recall_error)):
             if error:
                 log.warning("%s %s 실패: %s", member_id, name, error.partition(":")[0])

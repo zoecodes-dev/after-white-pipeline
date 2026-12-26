@@ -498,3 +498,32 @@ def test_names_and_hidden_words_are_not_sent_to_be_summarized(memory_db):
     remember_last(memory_db, 7, backend)
     prompt = backend.calls[0][1]
     assert "민지" not in prompt and stale_hidden(3) not in prompt and "말 1" in prompt
+
+
+def test_joined_messages_are_one_turn_in_recent_talk(memory_db):
+    add_talk(memory_db, "오툼이가 간식을 줘")
+    add_talk(memory_db, "아직 답이 없는 말")
+    add_talk(memory_db, "?", "아니요 ✦")
+    rows(memory_db, "UPDATE fan_replies SET merged_into = (SELECT max(reply_id) FROM fan_replies) "
+                    "WHERE body = '오툼이가 간식을 줘' RETURNING 1")
+    assert recall(memory_db, seq=3).recent == [("오툼이가 간식을 줘 ?", "아니요 ✦")]
+
+
+def test_store_links_joined_messages_to_the_answered_one(memory_db):
+    from psycopg_pool import AsyncConnectionPool
+
+    from afterwhite.broadcast import BroadcastStore
+    from afterwhite.replies import Reply
+
+    add_talk(memory_db, "오툼이가 간식을 줘")
+    add_talk(memory_db, "?")
+
+    async def go():
+        async with AsyncConnectionPool(memory_db, min_size=1, max_size=1, open=False) as pool:
+            store = BroadcastStore(pool)
+            run_id = await store.start_run("ver", 1, 0, 3)
+            await store.link(run_id, Reply(2, FAN, "ver", "오툼이가 간식을 줘\n?", (1,)))
+
+    asyncio.run(go())
+    assert rows(memory_db, "SELECT reply_id, merged_into FROM fan_replies ORDER BY 1") == [(1, 2), (2, None)]
+    assert rows(memory_db, "SELECT reply_id FROM broadcast_runs") == [(2,)]

@@ -22,6 +22,7 @@ BATCH_WAIT_S = 10.0    # 가정. 첫 답장이 온 뒤 이만큼 모은다
 BATCH_MAX = 30         # 가정
 CANDIDATES = 8
 PICK_MAX = 3
+MERGE_MAX = 5          # 가정. 한 위드가 이어 보낸 답장을 묶는 수. 계속 보내도 답은 나가게
 SELECT_TIMEOUT_S = 2.0
 LENGTH_CAP = 60        # 이보다 길다고 점수를 더 주지는 않는다
 
@@ -43,10 +44,28 @@ class Reply:
     fan_id: UUID
     to_member: str
     body: str
+    parts: tuple[int, ...] = ()  # 이 답장에 묶인 앞 답장들
 
 
 def is_risky(body: str) -> bool:
     return CRISIS.search(body) is not None
+
+
+class Followups:
+    """답을 쓰는 동안 같은 위드가 더 보낸 답장. 첫 메시지가 나가면 닫힌다."""
+
+    def __init__(self):
+        self.items: list[Reply] = []
+        self.arrived = asyncio.Event()
+
+    def add(self, reply: Reply) -> None:
+        self.items.append(reply)
+        self.arrived.set()
+
+    def take(self) -> list[Reply]:
+        items, self.items = self.items, []
+        self.arrived.clear()
+        return items
 
 
 class ReplyIntake:
@@ -55,6 +74,7 @@ class ReplyIntake:
     def __init__(self, pool, members: Iterable[str]):
         self.pool = pool
         self.queues: dict[str, asyncio.Queue[Reply]] = {m: asyncio.Queue() for m in members}
+        self.following: dict[tuple[str, UUID], Followups] = {}
 
     async def accept(self, fan_id: UUID, to_member: str, body: str) -> str | None:
         """저장하고 대기열에 넣는다. 위기 신호면 넣지 않고 안내 문구를 돌려준다."""
@@ -71,8 +91,27 @@ class ReplyIntake:
             return CRISIS_NOTICE
         if risky:
             return CRISIS_NOTICE
-        self.queues[to_member].put_nowait(Reply(reply_id, fan_id, to_member, body))
+        self.offer(Reply(reply_id, fan_id, to_member, body))
         return None
+
+    def offer(self, reply: Reply) -> None:
+        """지금 답을 쓰고 있는 위드의 말이면 거기에 잇고, 아니면 대기열에 넣는다."""
+        following = self.following.get((reply.to_member, reply.fan_id))
+        (following.add if following else self.queues[reply.to_member].put_nowait)(reply)
+
+    def follow(self, reply: Reply) -> Followups:
+        """이 위드의 다음 말을 모으기 시작한다. 이미 대기열에 온 것도 옮긴다."""
+        self.following[reply.to_member, reply.fan_id] = following = Followups()
+        queue = self.queues[reply.to_member]
+        for _ in range(queue.qsize()):
+            self.offer(queue.get_nowait())
+        return following
+
+    def unfollow(self, reply: Reply) -> None:
+        """모으기를 끝낸다. 남은 말은 대기열로 돌아가 새 답장이 된다."""
+        if following := self.following.pop((reply.to_member, reply.fan_id), None):
+            for left in following.take():
+                self.offer(left)
 
     async def _save(self, fan_id: UUID, to_member: str, body: str, risky: bool) -> int:
         async with self.pool.connection() as conn:
@@ -112,11 +151,29 @@ def _numbers(value, count: int) -> list[int] | None:
     return list(dict.fromkeys(value))
 
 
+async def join(guard: Guard, member_id: str, published_seq: int, replies: list[Reply]) -> Reply | None:
+    """한 위드가 이어 보낸 답장을 하나로 묶는다. 반응하면 안 되면 None.
+
+    나눠 보내면 하나씩은 괜찮아 보일 수 있어, 묶은 글로도 숨은 말과 위기 신호를 다시 본다.
+    """
+    kept = (await guard.clean(replies, member_id, published_seq, key=lambda r: r.body))[-MERGE_MAX:]
+    if len(kept) < 2:
+        return kept[0] if kept else None
+    ids = [i for r in kept for i in (*r.parts, r.reply_id)]
+    joined = Reply(ids[-1], kept[-1].fan_id, kept[-1].to_member, "\n".join(r.body for r in kept), tuple(ids[:-1]))
+    # 줄이 나뉘어도 이어진 말로 본다
+    text = " ".join(joined.body.split())
+    return None if is_risky(text) or await guard.hidden_hits(text, member_id, published_seq) else joined
+
+
 async def choose(selector: Backend, guard: Guard, member_id: str, published_seq: int,
                  batch: list[Reply], recent_fans: Iterable[UUID]) -> list[Reply]:
     """반응할 답장 최대 PICK_MAX개. 모델이 늦거나 형식이 틀리면 규칙 상위를 쓴다."""
     # 숨은 말이 섞인 답장은 어떤 모델에도 보내지 않으므로 반응 대상에서도 빠진다. 티 내지 않는다.
-    allowed = await guard.clean(batch, member_id, published_seq, key=lambda r: r.body)
+    by_fan: dict[UUID, list[Reply]] = {}
+    for reply in batch:
+        by_fan.setdefault(reply.fan_id, []).append(reply)
+    allowed = [r for rs in by_fan.values() if (r := await join(guard, member_id, published_seq, rs))]
     candidates = rank_candidates(allowed, recent_fans)
     if not candidates:
         return []

@@ -60,7 +60,10 @@ LIMIT %s
 """
 # 이 위드와 이 멤버가 주고받은 것. 답하지 않은 답장은 빠진다. 최근 순
 TURNS_SQL = """
-SELECT r.reply_id, r.body, string_agg(b.body, ' / ' ORDER BY b.broadcast_id)
+SELECT r.reply_id,
+       (SELECT string_agg(p.body, ' ' ORDER BY p.reply_id) FROM fan_replies p
+        WHERE p.reply_id = r.reply_id OR p.merged_into = r.reply_id),
+       string_agg(b.body, ' / ' ORDER BY b.broadcast_id)
 FROM fan_replies r JOIN broadcasts b ON b.reply_id = r.reply_id
 WHERE r.fan_id = %s AND r.to_member = %s AND b.published_seq <= %s AND r.reply_id > %s
 GROUP BY r.reply_id ORDER BY r.reply_id DESC

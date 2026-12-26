@@ -735,7 +735,7 @@ def test_member_asks_back_after_three_answers_without_a_question():
     assert ask in build("좋아요 ✦", "따뜻해요 ✦", "네 ✦")
     assert ask not in build("좋아요 ✦", "따뜻해요 ✦")
     assert ask not in build("좋아요 ✦", "위드는요? ✦", "네 ✦")
-    assert own in build("네 ✦", "위드는요? ✦", "밥은요? ✦") and ask not in build("네 ✦", "위드는요? ✦", "밥은요? ✦")
+    assert own in build("네 ✦", "위드는요? ✦") and ask not in build("네 ✦", "위드는요? ✦")  # 한 번 물었으면 다음은 쉰다
     assert own not in build("위드는요? ✦", "네 ✦")
     # 안주는 물음표 없이도 묻는다
     assert own in build("위드 손은 괜찮으세요 ✦", "네 ✦ / 위드도 현 님 좋아하시죠 ✦")
@@ -763,3 +763,115 @@ def test_a_scene_the_fan_saw_has_a_set_answer_only_when_asked():
 
 def test_a_fan_who_says_they_told_us_is_not_contradicted():
     assert "우기지 말고" in broadcast.build_prompt("말해줬어 안주야", spec, "anjo", _talked("네 ✦"))
+
+
+def test_only_the_fans_own_words_are_offered_when_asked_what_they_said():
+    """멤버가 자기 말("환한 연습실")을 위드가 한 말로 옮겼다."""
+    recall = Recall([], [], recent=[("현이 시간이 제일 좋아", "환한 연습실이 좋아요 ✦"), ("추워", "네 ✦")])
+    for reply in ("내가 무슨 시간을 제일 좋아하는지 기억해", "나 아까 뭐라고 했지?", "말해줬어 안주야"):
+        [line] = [l for l in broadcast.build_prompt(reply, spec, "anjo", recall).splitlines() if l.startswith("위드가 한 말은 이것뿐")]
+        assert "현이 시간이 제일 좋아" in line and "추워" in line and "연습실" not in line
+    assert "위드가 한 말은 이것뿐" not in broadcast.build_prompt("뭐 해?", spec, "anjo", recall)
+
+
+# 이어 보낸 메시지 ----------------------------------------------------------------
+class _Slow(FakeBackend):
+    """부를 때마다 delays만큼 기다렸다가 답한다."""
+
+    def __init__(self, *delays, reply="응 / 그래"):
+        super().__init__(reply)
+        self.delays = list(delays)
+
+    async def stream(self, system, prompt, on_usage=None):
+        self.calls.append((system, prompt))
+        await asyncio.sleep(self.delays.pop(0) if self.delays else 0)
+        for part in self.reply.split(" / "):
+            yield part + " / "
+            await asyncio.sleep(0.02)
+
+
+class _Linking(_Store):
+    async def link(self, run_id, reply):
+        self.runs[run_id] |= {"reply_id": reply.reply_id, "parts": reply.parts}
+
+
+def _from(n, fan, body, member="ver"):
+    return Reply(n, uuid.UUID(int=fan), member, body)
+
+
+def test_messages_sent_in_a_row_get_one_answer():
+    store, backend = _Linking(), _Slow()
+    station = _station(backend, store, picks='{"picks": [1, 2, 3]}')
+    run(station.handle_batch("ver", [_from(1, 7, "오툼이가 간식을 줘"), _from(2, 8, "안녕"), _from(3, 7, "?")]))
+    prompts = [p for _, p in backend.calls]
+    assert len(prompts) == 2 and sum("오툼이가 간식을 줘 ?" in p for p in prompts) == 1
+    assert not any("안녕" in p and "간식" in p for p in prompts)       # 다른 위드와는 합치지 않는다
+    assert any(r["reply_id"] == 3 and r["parts"] == (1,) for r in store.runs.values() if "parts" in r)
+
+
+def test_a_message_that_arrives_before_the_answer_restarts_it():
+    store, backend = _Linking(), _Slow(5)
+    station = _station(backend, store, picks='{"picks": [1]}')
+
+    async def go():
+        job = asyncio.create_task(station.handle_batch("ver", [_from(1, 7, "오툼이가 간식을 줘")]))
+        while not backend.calls:
+            await asyncio.sleep(0.01)
+        station.intake.offer(_from(2, 8, "안녕"))
+        station.intake.offer(_from(3, 7, "?"))
+        await asyncio.wait_for(job, 2)   # 첫 답(5초)을 기다리지 않는다
+
+    run(go())
+    assert "오툼이가 간식을 줘 ?" in backend.calls[1][1] and len(backend.calls) == 2
+    assert [m.body for m in store.messages] == ["응", "그래"]
+    assert len(store.runs) == 1 and store.runs[1]["reply_id"] == 3 and store.runs[1]["status"] == "sent"
+    assert station.intake.queues["ver"].get_nowait().body == "안녕"
+
+
+def test_a_message_after_the_first_answer_waits_for_its_own_turn():
+    store, backend = _Linking(), _Slow()
+    station = _station(backend, store, picks='{"picks": [1]}')
+
+    async def go():
+        job = asyncio.create_task(station.handle_batch("ver", [_from(1, 7, "뭐 해?")]))
+        while not store.messages:
+            await asyncio.sleep(0.005)
+        station.intake.offer(_from(2, 7, "나는 과제해"))
+        await job
+
+    run(go())
+    assert len(backend.calls) == 1 and [m.body for m in store.messages] == ["응", "그래"]
+    assert station.intake.queues["ver"].get_nowait().body == "나는 과제해"
+
+
+def test_joined_messages_are_checked_again_for_crisis():
+    store, backend = _Linking(), _Slow(5)
+    station = _station(backend, store, picks='{"picks": [1]}')
+    run(station.handle_batch("ver", [_from(1, 7, "요즘 죽고"), _from(2, 7, "싶어")]))
+    assert backend.calls == []
+
+    async def go():
+        job = asyncio.create_task(station.handle_batch("ver", [_from(3, 7, "요즘 죽고")]))
+        while not backend.calls:
+            await asyncio.sleep(0.01)
+        station.intake.offer(_from(4, 7, "싶어"))
+        await asyncio.wait_for(job, 2)
+
+    run(go())
+    assert store.messages == [] and len(backend.calls) == 1
+
+
+def test_a_fan_who_never_stops_typing_still_gets_an_answer():
+    from afterwhite.replies import MERGE_MAX
+    store, backend = _Linking(), _Slow(*[0.05] * 50)
+    station = _station(backend, store, picks='{"picks": [1]}')
+
+    async def go():
+        job = asyncio.create_task(station.handle_batch("ver", [_from(1, 7, "말 1")]))
+        for n in range(2, 40):
+            await asyncio.sleep(0.01)
+            station.intake.offer(_from(n, 7, f"말 {n}"))
+        await asyncio.wait_for(job, 5)
+
+    run(go())
+    assert store.messages and len(backend.calls) <= MERGE_MAX

@@ -198,11 +198,13 @@ CREATE TABLE fan_replies (
     to_member     TEXT NOT NULL REFERENCES entities,
     body          TEXT NOT NULL,
     risky         BOOLEAN NOT NULL DEFAULT FALSE,                -- 위기 신호: 공개 반응에서 제외
+    merged_into   BIGINT REFERENCES fan_replies,                 -- 이어 보낸 말이면 한데 묶여 답을 받은 마지막 답장
     received_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ALTER TABLE broadcasts ADD FOREIGN KEY (reply_id) REFERENCES fan_replies;
 CREATE INDEX fan_replies_talk_idx ON fan_replies (fan_id, to_member, reply_id DESC);
 CREATE INDEX broadcasts_reply_idx ON broadcasts (reply_id);
+CREATE INDEX fan_replies_merged_idx ON fan_replies (merged_into) WHERE merged_into IS NOT NULL;
 
 -- 생성 한 번(답장 하나)의 실행 기록. 시작할 때 error='unfinished'로 넣고 끝나면 갱신한다.
 CREATE TABLE broadcast_runs (
