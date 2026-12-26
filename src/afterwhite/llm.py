@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shutil
 import tempfile
 from contextlib import aclosing
@@ -104,6 +105,9 @@ class _CLIBase:
         return shutil.which(self.binary) is not None
 
 
+STARTS_TEXT_BLOCK = re.compile(r'"content_block"\s*:\s*\{[^{}]*"type"\s*:\s*"text"')
+
+
 class ClaudeCLIBackend(_CLIBase):
     """`claude -p --output-format stream-json --include-partial-messages`.
 
@@ -138,6 +142,8 @@ class ClaudeCLIBackend(_CLIBase):
         env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}  # 구독 로그인 경로 강제
         got_partial = False
         async for line in _run_cli(self._args(system, prompt), env, self.timeout, raw_log=self.raw_log):
+            if got_partial and STARTS_TEXT_BLOCK.search(line):
+                return  # 답을 쓴 뒤 다시 생각해 고쳐 쓴 답. 이미 보낸 말에 이어 붙으면 같은 말이 두 번 나간다
             text, is_partial, final = parse_stream_json_line(line)
             if is_partial:
                 got_partial = True

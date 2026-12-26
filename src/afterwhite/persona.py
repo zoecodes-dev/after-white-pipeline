@@ -140,7 +140,7 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
         "[감정 반응]\n" + "\n".join(f"- {EMOTION_LABELS[k]}: {v}" for k, v in m["emotion"].items()),
         "\n[관계]\n" + ("\n".join(rels) if rels else "- (없음)"),
         f"\n[지금 있는 곳] {place_line}",
-        *(["[하루] 흐윗의 하루는 베르의 시간, 현의 시간, 오툼의 시간, 히엠의 시간으로 돈다. 지금이 누구의 시간인지는 턴마다 알려 준다."]
+        *(["[하루] 흐윗의 하루는 베르의 시간, 현의 시간, 오툼의 시간, 히엠의 시간으로 돈다. 하루는 베르의 시간에 시작하고, 현의 시간은 한낮, 오툼의 시간은 해가 기운 오후, 히엠의 시간은 다들 쉬는 하루 끝이다. 언제냐고 물으면 시계 숫자 대신 \"베르의 시간 다음\"처럼 앞뒤로 말한다. 지금이 누구의 시간인지는 턴마다 알려 준다."]
           if loc[member_id] == "place.heaven" else []),
         "\n[지킬 것]",
         f"- {spec['global_rules']['secrets']}",

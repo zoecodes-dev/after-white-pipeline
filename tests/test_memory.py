@@ -403,6 +403,11 @@ def add_talk(url, reply, *said, fan=FAN, member="ver", seq=3):
                   "VALUES (%s, %s, %s, 'reaction', %s) RETURNING 1", (member, seq, body, reply_id))
 
 
+@pytest.fixture(autouse=True)
+def small_window(monkeypatch):
+    monkeypatch.setattr("afterwhite.memory.RECENT_TURNS", 6)  # 창 크기를 바꿔도 시험이 길어지지 않게
+
+
 def summarized(summary):
     return FakeBackend(json.dumps({"context": None, "claims": [], "summary": summary}, ensure_ascii=False))
 

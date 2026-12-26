@@ -507,3 +507,10 @@ def test_hyun_promises_only_today_and_does_not_doubt_heaven(canon, spec):
     assert "내일 만날 약속 하나만 한다. 더 먼 날 얘기나 약속할 수 없다는 말은 꺼내지 않는다" in system_card(canon, spec, "hyun", 7)
     assert "그걸 의심하는 말은 하지 않는다" in system_card(canon, spec, "hyun", 4)
     assert "그걸 의심하는 말은 하지 않는다" not in system_card(canon, spec, "hyun", 7)  # 반전이 공개된 뒤
+
+
+def test_heaven_members_know_the_order_of_the_day(canon, spec):
+    """자기가 사는 곳의 시간을 모른다고 하지 않게 한다. 흐윗에는 밤이 없다."""
+    card = system_card(canon, spec, "anjo", 4)
+    [day] = [l for l in card.splitlines() if l.startswith("[하루]")]
+    assert "한낮" in day and "앞뒤로" in day and "밤" not in day

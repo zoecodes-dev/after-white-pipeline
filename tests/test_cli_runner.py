@@ -126,3 +126,32 @@ def test_agy_args_limit_tools():
     from afterwhite.llm import AgyCLIBackend
     args = AgyCLIBackend()._args("카드", "/help")
     assert "--sandbox" in args and "--disable-slash-commands" in args
+
+
+def test_claude_cli_sends_only_the_first_answer_when_the_model_writes_twice(monkeypatch):
+    """답을 쓴 뒤 더 생각하고 고쳐 쓴 답이 이어 붙어, 같은 말이 두 번 나갔다."""
+    import asyncio
+    import json
+
+    from afterwhite import llm
+
+    def event(inner):
+        return json.dumps({"type": "stream_event", "event": inner})
+
+    def text(s):
+        return [event({"type": "content_block_start", "content_block": {"type": "text", "text": ""}}),
+                event({"type": "content_block_delta", "delta": {"type": "text_delta", "text": s}}),
+                event({"type": "content_block_stop"})]
+
+    async def fake(*args, **kwargs):
+        for line in [event({"type": "content_block_start", "content_block": {"type": "thinking"}}), *text("맞구나 / 뭐부터 해?"),
+                     event({"type": "content_block_start", "content_block": {"type": "thinking"}}), *text("아 맞았어요"),
+                     json.dumps({"type": "result", "result": "아 맞았어요"})]:
+            yield line
+
+    monkeypatch.setattr(llm, "_run_cli", fake)
+
+    async def collect():
+        return [c async for c in llm.ClaudeCLIBackend("m").stream("s", "p")]
+
+    assert asyncio.run(collect()) == ["맞구나 / 뭐부터 해?"]

@@ -723,3 +723,43 @@ def test_today_events_are_given_only_when_the_fan_asks(reply, asks):
     prompt = broadcast.build_prompt(reply, spec, "otum", today=today)
     assert ("귤을 나눠 먹음" in prompt) is asks
     assert "먼저 위드가 한 말에 바로 답" in prompt
+
+
+def _talked(*answers):
+    return Recall([], [], recent=[("응", a) for a in answers])
+
+
+def test_member_asks_back_after_three_answers_without_a_question():
+    ask, own = "위드에 대해 하나 물어본다", "되묻지 않고"
+    build = lambda *answers: broadcast.build_prompt("그렇구나", spec, "anjo", _talked(*answers))
+    assert ask in build("좋아요 ✦", "따뜻해요 ✦", "네 ✦")
+    assert ask not in build("좋아요 ✦", "따뜻해요 ✦")
+    assert ask not in build("좋아요 ✦", "위드는요? ✦", "네 ✦")
+    assert own in build("네 ✦", "위드는요? ✦", "밥은요? ✦") and ask not in build("네 ✦", "위드는요? ✦", "밥은요? ✦")
+    assert own not in build("위드는요? ✦", "네 ✦")
+    # 안주는 물음표 없이도 묻는다
+    assert own in build("위드 손은 괜찮으세요 ✦", "네 ✦ / 위드도 현 님 좋아하시죠 ✦")
+    assert ask in build("위드가 물어보셨어요 ✦", "말해 주셨네요 위드 ✦", "네 ✦")
+
+
+def test_words_used_in_answer_after_answer_are_named_as_overused():
+    said = ["랜턴 옆이 따뜻해요 ✦ / 노트에 적었어요 ✦", "아직 배우는 중이에요 ✦ / 위드 ✦", "랜턴 빛이 좋아요 ✦ / 위드 ✦"]
+    prompt = broadcast.build_prompt("그렇구나", spec, "anjo", _talked(*said, "위드 ✦"))
+    [line] = [l for l in prompt.splitlines() if l.startswith("자주 꺼낸 말")]
+    assert "랜턴" in line and "노트" not in line and "위드" not in line
+    # 위드가 그 얘기를 하면 피하지 않는다
+    assert "자주 꺼낸 말" not in broadcast.build_prompt("랜턴은 누가 켜?", spec, "anjo", _talked(*said))
+    assert "자주 꺼낸 말" not in broadcast.build_prompt("그렇구나", spec, "anjo", _talked("좋아요 ✦", "네 ✦"))
+
+
+def test_a_scene_the_fan_saw_has_a_set_answer_only_when_asked():
+    says = spec["members"]["anjo"]["seen_scenes"][0]["says"]
+    assert says == "보셨어요? ✦ / 형들 얼굴 보면서 걷고 싶었나 봐요 ✦ / 넘어질 뻔한 건 못 본 걸로 해 주세요 ✦"
+    for reply in ("안주는 왜 거꾸로 걸어?", "티저에서 네가 거꾸로 걸었잖아", "왜 거꾸로 걷는 거야"):
+        assert says in broadcast.build_prompt(reply, spec, "anjo")
+        assert says not in broadcast.build_prompt(reply, spec, "ver")
+    assert says not in broadcast.build_prompt("순서를 거꾸로 말했네", spec, "anjo")
+
+
+def test_a_fan_who_says_they_told_us_is_not_contradicted():
+    assert "우기지 말고" in broadcast.build_prompt("말해줬어 안주야", spec, "anjo", _talked("네 ✦"))

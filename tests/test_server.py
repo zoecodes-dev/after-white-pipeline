@@ -405,9 +405,9 @@ def test_demo_script_opens_only_on_this_computer(monkeypatch):
     """구독 CLI는 본인 녹화용이다. 주소를 바꾸는 옵션이 없고 서버 설정은 계속 CLI를 거절한다."""
     script, opened = load_demo_script(), {}
     monkeypatch.setattr(script.uvicorn, "run", lambda app, **kwargs: opened.update(kwargs))
-    monkeypatch.setattr(script, "make_app", lambda url, seq: "app")
+    monkeypatch.setattr(script, "make_app", lambda url, seq, backend: "app")
     script.main(["--port", "8123"], {"DEMO_DATABASE_URL": "postgresql:///demo"})
-    assert opened == {"host": "127.0.0.1", "port": 8123}
+    assert opened == {"host": "127.0.0.1", "port": 8123, "timeout_graceful_shutdown": 1}  # 열린 화면이 있어도 꺼진다
     with pytest.raises(SystemExit):
         script.main(["--host", "0.0.0.0"], {"DEMO_DATABASE_URL": "postgresql:///demo"})
     for env in ({}, {"DEMO_DATABASE_URL": "postgresql:///x", "DATABASE_URL": "postgresql:///x"}):
@@ -421,8 +421,8 @@ def test_demo_script_answers_a_reply_with_longer_limits(seeded, monkeypatch):
     for module, name in ((replies, "BATCH_WAIT_S"), (replies, "SELECT_TIMEOUT_S"), (broadcast, "SEARCH_TIMEOUT_S")):
         monkeypatch.setattr(module, name, getattr(module, name))  # 스크립트가 바꾼 값을 시험 뒤에 되돌린다
     monkeypatch.setattr(script.server, "build_station", server.build_station)
-    monkeypatch.setattr(script, "ClaudeCLIBackend",
-                        lambda model: FakeBackend('{"picks": [1]}' if "haiku" in model else "아 잠깐 / 오늘도 왔어"))
+    fake = type("Fake", (FakeBackend,), {"__init__": lambda self, model: FakeBackend.__init__(self, "아 잠깐 / 오늘도 왔어")})
+    monkeypatch.setitem(script.MODELS, "claude", (fake, "claude"))
     monkeypatch.setattr(script, "make_embedder", lambda name: FakeEmbedder())
     monkeypatch.setattr(script, "BATCH_WAIT_S", 0.05)
     with TestClient(script.make_app(seeded, 4)) as client:
@@ -434,6 +434,21 @@ def test_demo_script_answers_a_reply_with_longer_limits(seeded, monkeypatch):
                 break
             time.sleep(0.05)
         assert station.said["ver"][0] == "아 잠깐 / 오늘도 왔어"
+
+
+@pytest.mark.parametrize("args, name, model", [
+    ([], "claude-cli", "claude-sonnet-5-5"),
+    (["--backend", "gpt"], "codex-cli", "gpt-6.2-sol"),
+])
+def test_demo_script_shows_the_same_app_with_claude_or_gpt(monkeypatch, args, name, model):
+    script, seen = load_demo_script(), {}
+    for module, attr in ((replies, "BATCH_WAIT_S"), (broadcast, "SEARCH_TIMEOUT_S"), (server, "build_station")):
+        monkeypatch.setattr(module, attr, getattr(module, attr))
+    monkeypatch.setattr(script, "make_embedder", lambda name: FakeEmbedder())
+    monkeypatch.setattr(script.server, "create_app", lambda settings, **kw: seen.update(kw, settings=settings))
+    monkeypatch.setattr(script.uvicorn, "run", lambda app, **kw: None)
+    script.main(args, {"DEMO_DATABASE_URL": "postgresql:///demo"})
+    assert (seen["backend"].name, seen["backend"].model, seen["settings"].model) == (name, model, model)
 
 
 def test_frame_carries_member_time_of_sent_at():
