@@ -46,3 +46,9 @@ def test_chat_app_is_titled_hwit():   # 그룹 이름이 아니라 멤버들이 
     html = page()
     assert "<title>HWIT 흐윗</title>" in html and "<header><b>HWIT 흐윗</b>" in html
     assert "AFTER WHITE" not in html
+
+
+def test_each_member_has_their_own_room_kept_over_a_reload():
+    html = page()
+    assert 'getElementById("to").addEventListener("change"' in html   # 고른 멤버의 방으로 바뀐다
+    assert "sessionStorage" in html                                   # 새로고침해도 남고, 탭을 닫으면 비워진다

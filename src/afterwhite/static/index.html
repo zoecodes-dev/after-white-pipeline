@@ -12,7 +12,9 @@
   header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #141B3322; }
   header b { letter-spacing: .12em; }
   #band { font-size: 13px; opacity: .7; }
-  #feed { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  #feed { flex: 1; overflow-y: auto; padding: 16px; }
+  .room { display: flex; flex-direction: column; gap: 10px; }
+  .room[hidden] { display: none; }
   .row { display: flex; flex-direction: column; max-width: 80%; --c: #DCE3EE; }
   .row small { font-size: 12px; opacity: .65; margin: 0 8px 2px; }
   .row.member { align-self: flex-start; }
@@ -65,26 +67,49 @@ const NAMES = { ver: "베르", hyun: "현", otum: "오툼", hiems: "히엠", anj
 const feed = document.getElementById("feed"), latency = document.getElementById("latency");
 const fanId = localStorage.fanId || (localStorage.fanId = crypto.randomUUID());
 let sentAt = null;   // 보낸 뒤 첫 멤버 메시지까지 걸린 시간을 재는 시작점
-let shownAt = 0;     // 마지막 멤버 메시지를 띄운(띄울) 시각
-
-function add(kind, who, text) {
-  const row = document.createElement("div"), key = kind + who;
-  const cont = feed.lastElementChild?.dataset.k === key;   // 같은 사람이 이어서 말하면 이름을 뺀다
-  row.className = `row ${kind} ${who || ""}${cont ? " cont" : ""}`;
-  row.dataset.k = key;
-  if (kind === "member" && !cont) { const s = document.createElement("small"); s.textContent = NAMES[who] || who; row.append(s); }
-  const b = document.createElement("div"); b.className = "bubble"; b.textContent = text; row.append(b);
-  feed.append(row); feed.scrollTop = feed.scrollHeight;
+// 멤버마다 방 하나. 고른 멤버의 방만 보인다
+const to = document.getElementById("to"), rooms = {};
+for (const id in NAMES) {
+  const el = document.createElement("div"); el.className = "room"; feed.append(el);
+  rooms[id] = { el, shownAt: 0 };   // shownAt: 이 방의 마지막 멤버 메시지를 띄운(띄울) 시각
 }
+// 새로고침해도 남고 탭을 닫으면 비워진다. 위드가 보낸 말은 서버가 돌려주지 않아 여기에 둔다
+const log = JSON.parse(sessionStorage.log || "[]");
+function keep(room, kind, text) { log.push([room, kind, text]); sessionStorage.log = JSON.stringify(log); }
+
+function open(id) {
+  to.value = sessionStorage.to = id;
+  for (const k in rooms) rooms[k].el.hidden = k !== id;
+  to.selectedOptions[0].textContent = NAMES[id];
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function add(room, kind, text) {
+  const { el } = rooms[room], row = document.createElement("div");
+  const cont = el.lastElementChild?.dataset.k === kind;   // 같은 사람이 이어서 말하면 이름을 뺀다
+  row.className = `row ${kind} ${kind === "member" ? room : ""}${cont ? " cont" : ""}`;
+  row.dataset.k = kind;
+  if (kind === "member" && !cont) { const s = document.createElement("small"); s.textContent = NAMES[room]; row.append(s); }
+  const b = document.createElement("div"); b.className = "bubble"; b.textContent = text; row.append(b);
+  el.append(row);
+  if (room === to.value) feed.scrollTop = feed.scrollHeight;
+  else if (kind === "member") to.querySelector(`[value="${room}"]`).textContent = `${NAMES[room]} •`;   // 안 본 메시지
+}
+
+for (const line of log) add(...line);
+for (const o of to.options) o.textContent = NAMES[o.value];
+open(sessionStorage.to || to.value);
+document.getElementById("to").addEventListener("change", () => open(to.value));
 
 // 방송: 멤버 메시지만 온다. 다른 위드의 답장은 서버가 내보내지 않는다
 const stream = new EventSource("/stream");
 stream.addEventListener("message", (e) => {
   const m = JSON.parse(e.data);
   // 한꺼번에 쏟아지지 않게 그 말을 치는 만큼 띄운다. 첫 메시지는 바로 뜬다
-  const now = performance.now();
-  shownAt = Math.max(now, shownAt + Math.min(700 + 70 * m.body.length, 3000));
-  setTimeout(() => add("member", m.member_id, m.body), shownAt - now);
+  const now = performance.now(), room = rooms[m.member_id];
+  room.shownAt = Math.max(now, room.shownAt + Math.min(700 + 70 * m.body.length, 3000));
+  keep(m.member_id, "member", m.body);
+  setTimeout(() => add(m.member_id, "member", m.body), room.shownAt - now);
   if (m.band) document.getElementById("band").textContent = m.band.label;
   if (sentAt !== null) { latency.textContent = `첫 메시지 ${Math.round(performance.now() - sentAt)}ms`; sentAt = null; }
 });
@@ -93,18 +118,18 @@ document.getElementById("show-latency").addEventListener("change", (e) => { late
 
 document.getElementById("send").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const input = document.getElementById("body"), body = input.value.trim();
+  const input = document.getElementById("body"), body = input.value.trim(), room = to.value;
   if (!body) return;
   const t0 = performance.now();
   let res;
   try {
     res = await fetch("/replies", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fan_id: fanId, to_member: document.getElementById("to").value, body }) });
-  } catch { return add("note", "", "보내지 못했어요. 다시 보내 주세요."); }
-  if (!res.ok) return add("note", "", res.status === 503 ? "저장하지 못했어요. 다시 보내 주세요." : "보낼 수 없는 말이에요.");
+      body: JSON.stringify({ fan_id: fanId, to_member: room, body }) });
+  } catch { return add(room, "note", "보내지 못했어요. 다시 보내 주세요."); }
+  if (!res.ok) return add(room, "note", res.status === 503 ? "저장하지 못했어요. 다시 보내 주세요." : "보낼 수 없는 말이에요.");
   const out = await res.json();
-  if (out.accepted) { add("me", "", body); input.value = ""; sentAt = t0; }
-  else add("note", "", out.notice);
+  if (out.accepted) { add(room, "me", body); keep(room, "me", body); input.value = ""; sentAt = t0; }
+  else add(room, "note", out.notice);
 });
 </script>
 </body>
