@@ -1,16 +1,16 @@
-"""방송 지연 측정(NFR2): 첫 메시지 p50/p95와 선택·검색·생성·검사·전송 시간.
+"""방송 지연 측정: 첫 메시지 p50/p95와 선택·검색·생성·검사·전송 시간.
 
 답장·방송·기억 행을 남기므로 방송 DB가 아닌 측정 전용 DB를 쓴다(schema.sql 적용과 ingest 먼저).
 
 실제 측정(API 키와 서버 설정 환경 변수 필요, 비용이 든다):
   MEASURE_DATABASE_URL=... PUBLISHED_SEQ=4 BACKEND=openai MODEL=... SELECTOR_MODEL=... OPENAI_API_KEY=... \\
   python scripts/measure_broadcast.py --rounds 3
-구독 로그인 측정(본인 테스트 전용, 키 없이. CLI 시작 시간이 섞여 제출용 지연이 아니다):
+구독 로그인 측정(본인 테스트 전용, 키 없이. CLI 시작 시간이 섞여 실제 방송 지연이 아니다):
   MEASURE_DATABASE_URL=... python scripts/measure_broadcast.py --cli claude-sonnet-5-5 claude-haiku-5-5 --rounds 3
 스크립트 확인(모델·키 없이. 나오는 수치는 지연이 아니다):
   MEASURE_DATABASE_URL=... python scripts/measure_broadcast.py --fake
 
-묶음 대기(10초)는 재지 않는다. first_message는 선택이 끝난 때부터이고 NFR2는 첫 답장(reply_rank 0)만 센다.
+묶음 대기(10초)는 재지 않는다. first_message는 선택이 끝난 때부터이고 목표와는 첫 답장(reply_rank 0)만 비교한다.
 검사 모델의 영향은 CHECKER_MODEL을 켜고 끈 두 번의 check와 차단 수를 비교한다.
 """
 from __future__ import annotations

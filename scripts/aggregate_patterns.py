@@ -21,7 +21,7 @@ from afterwhite.checks import register_of  # noqa: E402
 
 # 버추얼 그룹 세계관 낱말. 다른 그룹에는 해당 없음
 LORE_WORDS = os.environ.get("AFTER_WHITE_LORE_WORDS", "").split()  # 세계관 낱말, 띄어쓰기로 구분
-# ponytail: 한두 글자 화자 표시만 뗀다. 본문이 '아: …'로 시작하면 같이 떨어진다. 드물어서 둔다.
+# shortcut: 한두 글자 화자 표시만 뗀다. 본문이 '아: …'로 시작하면 같이 떨어진다. 드물어서 둔다.
 SPEAKER = re.compile(r"^(ㄴ\s*)?[^\s:]{1,6}:\s*")
 EMOJI = re.compile(r"[\U0001F300-\U0001FAFF☀-➿]")
 

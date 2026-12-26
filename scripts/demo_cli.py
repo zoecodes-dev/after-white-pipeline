@@ -1,7 +1,7 @@
 """녹화용 채팅 앱. 본인 Claude 구독 CLI로 이 컴퓨터에서만 돈다.
 
 배포 서버가 아니다. 서버(afterwhite.server)는 계속 API 백엔드만 받는다.
-CLI는 호출마다 새로 떠서 느리므로 시간 제한을 늘린다. 여기서 보이는 시간은 방송 지연(NFR2)이 아니다.
+CLI는 호출마다 새로 떠서 느리므로 시간 제한을 늘린다. 여기서 보이는 시간은 방송 지연이 아니다.
 
 준비(처음 한 번. schema.sql 적용과 ingest):
   createdb afterwhite_demo_cli && psql -f schema.sql afterwhite_demo_cli

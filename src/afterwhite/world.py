@@ -138,7 +138,7 @@ async def apply_claim(conn, spec: dict, published_seq: int, claim: Claim) -> boo
         return False
     actual = getattr(world.members[claim.subject], claim.attr)
     # doing이 빈 값이면 "모름"이라 어긋날 수 없다.
-    # ponytail: 문자열이 같은지만 본다. 같은 뜻의 다른 표현도 모순이 된다. 잦으면 판정 모델로 바꾼다.
+    # shortcut: 문자열이 같은지만 본다. 같은 뜻의 다른 표현도 모순이 된다. 잦으면 판정 모델로 바꾼다.
     if actual == "" or not world.check_claim(claim):
         return False
     await conn.execute(

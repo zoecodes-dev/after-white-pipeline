@@ -109,7 +109,7 @@ def system_card(canon: Canon, spec: dict, member_id: str, published_seq: int,
     else:
         place_line = f"지금 {PLACE_NAMES[loc[member_id]]}에 멤버 모두와 함께 있다."
 
-    # 안주의 소매는 사람이 정해 둔 답이 있다. 없으면 "아직 배우는 중"으로 피하거나 없는 말을 지어낸다
+    # 안주의 소매는 명세에 정해 둔 답이 있다. 없으면 "아직 배우는 중"으로 피하거나 없는 말을 지어낸다
     sleeve = [f'- 네 소매를 물으면 "{k["anjo_says"]}"처럼 가볍게 받고 오늘 한 일 얘기로 넘어간다. 소매가 어떤지는 말하지 않는다.'
               for k in spec["knowledge_limits"] if member_id == "anjo" and "anjo_says" in k]
 
@@ -170,5 +170,5 @@ def turn_reminder(spec: dict, member_id: str) -> str:
 
 
 def touches_fear(text: str, member: dict) -> bool:
-    """위드 답장이 이 멤버의 두려움에 닿는 화제인가. ponytail: 낱말 대조라 돌려 말하면 못 잡는다."""
+    """위드 답장이 이 멤버의 두려움에 닿는 화제인가. shortcut: 낱말 대조라 돌려 말하면 못 잡는다."""
     return any(w in text for w in member["fear_topics"])

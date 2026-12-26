@@ -5,7 +5,7 @@
   uvicorn --factory afterwhite.server:create_app --timeout-graceful-shutdown 3
 선택: PUBLISHED_AT=YYYY-MM-DD(지금 편이 나온 날), CHECKER_MODEL(전송 전 검사 모델), EMBEDDER=bge-m3|openai, RETRIEVAL=all|hybrid
 
-guard.leak_hits를 쓰기 전에는 시작을 거절한다. 혼자 시험할 때만 ALLOW_KEYWORD_GATE=1(낱말 대조만 함).
+guard.leak_hits가 없으면 시작을 거절한다. 혼자 시험할 때만 ALLOW_KEYWORD_GATE=1(낱말 대조만 함).
 
 대기열과 시청자 분배는 프로세스 안에 있으므로 워커는 하나만 띄운다.
 """

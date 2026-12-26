@@ -1,4 +1,4 @@
-"""검색 시험. `handwritten` 표시는 사람이 함수 본문을 쓴 뒤 지운다."""
+"""검색 시험."""
 import asyncio
 import time
 import json

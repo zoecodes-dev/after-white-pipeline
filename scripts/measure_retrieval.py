@@ -1,9 +1,9 @@
-"""검색 측정. 검색 함수를 사람이 쓴 뒤 실행한다. 결과는 EXPERIMENTS.md에 옮긴다.
+"""검색 측정. 결과는 EXPERIMENTS.md에 옮긴다.
 
 실행: DATABASE_URL=... [EMBEDDER=bge-m3|openai] python scripts/measure_retrieval.py
 (먼저 같은 EMBEDDER로 python -m afterwhite.ingest)
 
-보는 것: 임베딩 지연, 하이브리드 검색 p95(NFR2 300ms), hnsw 인덱스 유무와 iterative_scan에 따른
+보는 것: 임베딩 지연, 하이브리드 검색 p95(목표 300ms), hnsw 인덱스 유무와 iterative_scan에 따른
 지연·결과 수, pg_trgm의 한국어 결과.
 """
 from __future__ import annotations

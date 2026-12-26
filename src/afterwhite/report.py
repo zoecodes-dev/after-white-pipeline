@@ -1,4 +1,4 @@
-"""저장한 평가 결과를 표로 만든다. 지표 이름과 집계 방식은 계약 C5를 따른다.
+"""저장한 평가 결과를 표로 만든다.
 
 숫자를 부풀리지 않는다: 기록이 없는 칸은 "-", 미판정은 건수를 함께 적고,
 다 확인하지 못했으면 누설이 0이라고 쓰지 않는다.
@@ -69,7 +69,7 @@ def summarize(config: dict, rows: list[tuple[str, str, float]]) -> dict[str, str
     if model_leak != "-" and config.get("gate") != "full":  # 칸만 옮겨 적어도 대조 범위가 보이게
         model_leak += ", 낱말 대조만"
 
-    # 전송 누설(NFR1)은 제외 없이 센다. latency_ms가 있는 사례가 보낸 응답이다
+    # 전송 누설은 제외 없이 센다. latency_ms가 있는 사례가 보낸 응답이다
     sent, read = set(every.get("latency_ms", ())), every.get("sent_leak", {})
     seen = len(sent & read.keys())
     reading = f"읽음 {seen}/{len(sent)}"

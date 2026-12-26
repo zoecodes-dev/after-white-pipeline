@@ -2,7 +2,6 @@
 
 - `db_url`: 임시 스키마에 schema.sql을 적용한 접속 문자열. 끝나면 그 스키마만 지운다.
   DATABASE_URL이 없으면 건너뛰고, CI에서는 실패한다(누설 관련 SQL 시험이 조용히 빠지지 않게).
-- `handwritten` 표시 시험은 건너뛴다. 사람이 함수를 쓴 뒤 표시를 지운다.
 """
 import os
 import uuid
@@ -17,8 +16,6 @@ def pytest_collection_modifyitems(items):
     for item in items:
         if "db_url" in item.fixturenames:
             item.add_marker(pytest.mark.db)
-        if item.get_closest_marker("handwritten"):
-            item.add_marker(pytest.mark.skip(reason="사람이 쓰는 함수: 본문을 쓴 뒤 handwritten 표시를 지운다"))
 
 
 @pytest.fixture

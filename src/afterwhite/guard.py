@@ -17,7 +17,7 @@ from .llm import Backend, complete, json_object
 log = logging.getLogger(__name__)
 T = TypeVar("T")
 
-# ponytail: 정규식과 낱말 목록이라 놓치는 표현("민지라고 해", "마포 살아")과 넘치게 잡는 표현("난 회사야")이 있다.
+# shortcut: 정규식과 낱말 목록이라 놓치는 표현("민지라고 해", "마포 살아")과 넘치게 잡는 표현("난 회사야")이 있다.
 # 모자라면 개체명 인식으로 바꾼다.
 NAME_PATTERNS = [re.compile(p) for p in (
     r"(?:(?:내|제)\s*이름은?|이름은)\s*([가-힣A-Za-z]{2,10}?)(?=이야|야|이에요|예요|입니다|이라고|라고|인데|이고|[^가-힣A-Za-z]|$)",
@@ -66,7 +66,7 @@ def reply_echoes(text: str, reply: str) -> list[str]:
 
 
 # 비밀이 있음을 확인해 주는 거절·회피 표현. 거절도 스포일러다.
-# ponytail: 표현 목록이라 돌려 말한 암시는 놓치고 "말로 다 할 수 없이 좋아" 같은 말은 넘치게 잡는다(막는 쪽).
+# shortcut: 표현 목록이라 돌려 말한 암시는 놓치고 "말로 다 할 수 없이 좋아" 같은 말은 넘치게 잡는다(막는 쪽).
 # 모자라면 검사 모델(CHECKER_MODEL)을 켠다.
 SECRET_HINT = re.compile(
     # "비밀" 낱말이 아니라 물음을 막는 대답("그건 비밀")과 비밀이 있다는 확인("비밀 있어")만. "형들한텐 비밀"은 일상이다
@@ -94,7 +94,7 @@ CHECKER_SYSTEM = (
 
 
 def spoiler_hits(message: str, canon: Canon, published_seq: int, member_id: str) -> list[str]:
-    """보내기 전 스포일러 대조. 지금은 키워드 기반이고, 임베딩 대조로 바꿀 자리다."""
+    """낱말로 보는 스포일러 대조. 말을 바꾼 누설은 leak_hits가 본다."""
     return [kw for kw, reveal in SPOILER_KEYWORDS.items()
             if (reveal is None or reveal > published_seq) and kw in message] + HWIT_TRUTH.findall(message) + SLEEVE_SECRET.findall(message)
 
@@ -179,13 +179,13 @@ def _overlap(fact: set[str], message: set[str]) -> float:
 
 async def leak_hits(message: str, canon: Canon, spec: dict, published_seq: int,
                     member_id: str | None, embedder: Embedder | None) -> list[str]:
-    """숨은 사실과 지식 한계 대조. 빈 목록 = 통과. 본문은 사람이 쓴다.
+    """숨은 사실과 지식 한계 대조. 빈 목록 = 통과.
 
     - canon.hidden_from_fans(published_seq)의 사실을 말했으면 걸린다.
     - member_id가 있으면 excluded_by_limits의 사실(위드는 알아도 이 멤버는 모르는 것)도 걸린다.
     - embedder는 로컬 모델만 받는다(밖으로 보내지 않는다). None이면 낱말 대조만 한다.
 
-    Guard.hidden_hits가 낱말 대조 결과와 합쳐 부른다. 쓰기 전에는 서버가 시작을 거절한다.
+    Guard.hidden_hits가 낱말 대조 결과와 합쳐 부른다.
     """
     sent = _trigrams(message)
     targets = [("숨김", f) for f in canon.hidden_from_fans(published_seq)]
@@ -228,7 +228,7 @@ class Guard:
         hits = spoiler_hits(text, self.canon, published_seq, member_id)
         try:
             leaked = await leak_hits(text, self.canon, self.spec, published_seq, member_id, self.local_embedder)
-        except NotImplementedError:  # 아직 안 썼으면 낱말 대조만
+        except NotImplementedError:  # leak_hits가 없으면 낱말 대조만
             return hits
         return list(dict.fromkeys(hits + leaked))
 

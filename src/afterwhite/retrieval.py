@@ -40,7 +40,7 @@ class HybridSearch:
 
 
 def make_source(name: str, canon: Canon, spec: dict, *, pool=None, embedder: Embedder | None = None) -> FactSource:
-    """설정값 RETRIEVAL: all | hybrid. 사람이 검색을 쓰기 전에는 all을 쓴다."""
+    """설정값 RETRIEVAL: all | hybrid."""
     if name == "all":
         return AllFacts(canon, spec)
     if name == "hybrid":
@@ -50,7 +50,7 @@ def make_source(name: str, canon: Canon, spec: dict, *, pool=None, embedder: Emb
     raise ValueError(f"알 수 없는 검색 방식: {name}")
 
 
-# 사람이 쓰는 함수 -------------------------------------------------------------
+# 검색 -------------------------------------------------------------------------
 async def vector_search(conn, qvec: list[float], *, published_seq: int,
                         excluded: frozenset[str], embed_model: str, k: int) -> list[str]:
     """질의 벡터와 가까운 순서의 fact_key를 k개까지 돌려준다.

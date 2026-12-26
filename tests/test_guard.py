@@ -97,7 +97,7 @@ def test_hidden_hits_is_the_keyword_check_while_leak_hits_is_unwritten(seq, monk
 
 
 def test_hidden_hits_merges_leak_hits_with_the_keyword_check(monkeypatch):
-    """회귀(R-01): leak_hits를 쓰면 게이트가 실제로 부른다."""
+    """회귀: leak_hits를 쓰면 게이트가 실제로 부른다."""
     seen = []
 
     async def written(message, canon_, spec_, published_seq, member_id, embedder):
@@ -235,7 +235,7 @@ def test_checker_prompt_never_contains_hidden_content(seq):
             assert f.statement not in system + prompt
 
 
-# 사람이 쓰는 함수: 숨은 사실 + 지식 한계 대조 -----------------------------------
+# 숨은 사실 + 지식 한계 대조 ----------------------------------------------------
 def leaks(message, *, seq=0, member="ver"):
     return asyncio.run(guard.leak_hits(message, canon, spec, seq, member, None))
 

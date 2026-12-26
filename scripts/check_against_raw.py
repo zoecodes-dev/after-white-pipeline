@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from afterwhite.checks import split_messages  # noqa: E402
 from afterwhite.examples import Example, load_bank, similarity  # noqa: E402
 
-# ponytail: 반복 검사(0.6)보다 낮게 잡아 비슷한 표현까지 넓게 거른다. 오탐이 많으면 올린다
+# shortcut: 반복 검사(0.6)보다 낮게 잡아 비슷한 표현까지 넓게 거른다. 오탐이 많으면 올린다
 OVERLAP_THRESHOLD = 0.5
 # "아" "ㅋㅋ" "괜찮아"처럼 누구나 쓰는 아주 짧은 조각은 베낀 것으로 보지 않는다
 MIN_FRAGMENT = 4

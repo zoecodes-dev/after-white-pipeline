@@ -481,7 +481,7 @@ def test_hub_delivers_in_the_order_messages_were_stored():
 
 
 def test_a_stuck_save_does_not_keep_other_members_waiting(monkeypatch):
-    """회귀(R-03): 발행 잠금 안의 저장에는 시간 상한이 있다."""
+    """회귀: 발행 잠금 안의 저장에는 시간 상한이 있다."""
     assert broadcast.LOCKED_DB_TIMEOUT_S == 3.0
     monkeypatch.setattr(broadcast, "LOCKED_DB_TIMEOUT_S", 0.02)
 

@@ -219,7 +219,7 @@ CREATE TABLE clue_drops (
     dropped_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 평가 기록: 실험마다 설정과 점수를 남겨 포트폴리오 근거로 쓴다 --------------
+-- 평가 기록: 실험마다 설정과 점수를 남긴다 ------------------------------
 CREATE TABLE eval_runs (
     run_id        BIGSERIAL PRIMARY KEY,
     started_at    TIMESTAMPTZ NOT NULL DEFAULT now(),

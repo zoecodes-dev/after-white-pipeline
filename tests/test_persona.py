@@ -283,7 +283,7 @@ def test_fear_topic_is_touched_by_related_words(spec):
     assert not touches_fear("밥 먹었어?", spec["members"]["hiems"])
 
 
-# 히엠 평소 프로필(Task 11): 사람이 확인한 초안 ------------------------------------------
+# 히엠 평소 프로필 ------------------------------------------
 def test_hiems_profile_is_filled_and_refuses_false_memories(spec, canon):
     s = spec["members"]["hiems"]["surface"]
     assert s["likes"] and s["dislikes"] and len(s["topics"]) >= 3
@@ -295,7 +295,7 @@ def test_hiems_profile_is_filled_and_refuses_false_memories(spec, canon):
     assert "없으면" in remember["shape"] and "정확히" not in remember["shape"]
 
 
-# 현 평소 프로필(Task 11) ------------------------------------------------------------
+# 현 평소 프로필 ------------------------------------------------------------
 def test_hyun_profile_is_filled(spec, canon):
     m = spec["members"]["hyun"]
     s = m["surface"]
@@ -307,7 +307,7 @@ def test_hyun_profile_is_filled(spec, canon):
     assert "랜턴" not in json.dumps(m, ensure_ascii=False)  # 3편 공개 전 정본은 프로필에 두지 않는다
 
 
-# 베르 평소 프로필(Task 11) ----------------------------------------------------------
+# 베르 평소 프로필 ----------------------------------------------------------
 def test_ver_profile_is_filled(spec, canon):
     m = spec["members"]["ver"]
     s = m["surface"]
@@ -319,7 +319,7 @@ def test_ver_profile_is_filled(spec, canon):
     assert "거울" not in json.dumps(m, ensure_ascii=False)  # 정본 소품은 프로필에 두지 않는다
 
 
-# 오툼 평소 프로필(Task 11) ----------------------------------------------------------
+# 오툼 평소 프로필 ----------------------------------------------------------
 def test_otum_profile_is_filled(spec, canon):
     m = spec["members"]["otum"]
     s = m["surface"]
@@ -332,7 +332,7 @@ def test_otum_profile_is_filled(spec, canon):
     assert "소매" not in profile and "가을비" not in profile  # 4편 공개 정본은 프로필에 두지 않는다
 
 
-# 안주 평소 프로필(Task 11) ----------------------------------------------------------
+# 안주 평소 프로필 ----------------------------------------------------------
 def test_anjo_profile_is_filled(spec, canon):
     m = spec["members"]["anjo"]
     s = m["surface"]

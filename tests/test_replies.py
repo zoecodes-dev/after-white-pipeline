@@ -123,7 +123,7 @@ def test_slow_selector_falls_back_and_risky_marks_are_dropped(monkeypatch):
 
 @pytest.mark.parametrize("risky", ['[1, 99]', '["1"]', '[1, "x"]', '"1"', "1", '["1번"]'])
 def test_malformed_risky_still_drops_the_numbers_it_names(risky):
-    """회귀(R-02): risky에 잘못된 값이 섞여도 위험하다고 한 답장은 방송에 올리지 않는다."""
+    """회귀: risky에 잘못된 값이 섞여도 위험하다고 한 답장은 방송에 올리지 않는다."""
     batch = [reply(n, f"안녕 {n}") for n in range(1, 6)]
     ranked = [r.reply_id for r in rank_candidates(batch, ())]
     assert picks(f'{{"picks": [1], "risky": {risky}}}', batch)[0] == ranked[1:4]

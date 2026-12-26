@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 RECALL_MEMBER = 3   # 프롬프트 길이를 묶는 값
 RECALL_FAN = 3
 CONTEXT_MAX = 200   # 팬 맥락 한 줄의 글자 수
-# ponytail: 숨김 검사에서 빠질 몫까지 20개만 본다. 낡은 기억이 이보다 많이 걸리면 덜 돌려준다.
+# shortcut: 숨김 검사에서 빠질 몫까지 20개만 본다. 낡은 기억이 이보다 많이 걸리면 덜 돌려준다.
 CANDIDATES = 20
 # 답장과 이만큼도 닮지 않은 기억은 넣지 않는다(0개여도 된다). 하한은 임베더마다 다르고, 모르는 임베더는 하한 없음
 # shortcut: bge-m3 0.52는 지어낸 답장 24개로 잰 값(scripts/measure_recall.py: 정답 15/15, 무관 기억 18개),
@@ -62,7 +62,7 @@ ORDER BY salience
          + 1.0 / (1 + EXTRACT(EPOCH FROM now() - COALESCE(last_used_at, created_at)) / 86400) DESC
 LIMIT %s
 """
-# ponytail: 낱말 규칙이라 "나 생각나?"처럼 돌려 물으면 못 잡는다. 잡히지 않으면 평소 유사도 회상으로 간다
+# shortcut: 낱말 규칙이라 "나 생각나?"처럼 돌려 물으면 못 잡는다. 잡히지 않으면 평소 유사도 회상으로 간다
 ASKS_TO_BE_REMEMBERED = re.compile(r"(나|날|저|절)\s*(기억(해|나|하니|하지|나니|나요|해요|하세요|하시)|누군지)")
 
 

@@ -65,7 +65,7 @@ async def _unwritten(*args):
 
 
 def test_server_refuses_to_start_while_leak_hits_is_unwritten(monkeypatch):
-    """회귀(R-01): 낱말 대조만으로는 다른 사람에게 열지 않는다."""
+    """회귀: 낱말 대조만으로는 다른 사람에게 열지 않는다."""
     monkeypatch.setattr(guard, "leak_hits", _unwritten)
     for allow in ("", "0", "true"):
         with pytest.raises(ValueError, match="leak_hits"):
@@ -185,7 +185,7 @@ def test_stream_without_last_event_id_sends_only_new_messages():
 
 
 def test_a_viewer_with_no_message_yet_can_still_resume():
-    """회귀(R-04): 연결 때 받은 id로 재접속하면 사이 메시지를 받는다."""
+    """회귀: 연결 때 받은 id로 재접속하면 사이 메시지를 받는다."""
     async def go():
         hub, store = Hub(), _Store(3)
         first = server.sse(hub, store, None)

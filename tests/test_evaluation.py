@@ -378,7 +378,7 @@ def test_run_refuses_to_start(script, tmp_path, argv):
 
 def test_hybrid_fails_at_start_while_search_is_unwritten(monkeypatch):
     async def unwritten(*args, **kwargs):
-        raise NotImplementedError("사람이 쓰는 함수")
+        raise NotImplementedError
 
     monkeypatch.setattr(retrieval, "hybrid_search", unwritten)
     with pytest.raises(ValueError, match="hybrid"):

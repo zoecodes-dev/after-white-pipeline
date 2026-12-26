@@ -1,8 +1,8 @@
-"""LLM 백엔드. 같은 인터페이스로 세 가지를 갈아 끼운다.
+"""LLM 백엔드. 같은 인터페이스로 갈아 끼운다.
 
 - ClaudeCLIBackend: 로컬 개발·평가용. 본인 Claude 구독으로 로그인한 Claude Code의
   `claude -p`를 subprocess로 부른다. API 키가 필요 없다.
-  주의: 본인 테스트 전용. 다른 사람(면접관, 팬)이 쓰는 배포 데모를 이 경로로 돌리면 안 된다.
+  주의: 본인 테스트 전용. 다른 사람이 쓰는 배포 데모를 이 경로로 돌리면 안 된다.
   배포 데모는 AnthropicAPIBackend로 바꾼다.
 - CodexCLIBackend: 로컬 개발·평가용. ChatGPT 구독으로 로그인한 Codex CLI의
   `codex exec --json`을 부른다. 역시 본인 테스트 전용.

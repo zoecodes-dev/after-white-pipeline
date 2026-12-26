@@ -39,8 +39,8 @@ REMEMBER_TIMEOUT_S = 20.0  # 기억 추출이 멈춰도 멤버의 다음 답장�
 RECENT_FANS = 50    # 이만큼의 최근 반응은 선택에서 뒤로 민다
 RECENT_EXAMPLES = 30  # 이만큼 최근에 보여 준 예시는 다시 고르지 않는다(모자라면 오래된 것부터 되살림)
 RECENT_TEXTS = 20     # 반복 검사에 쓰는 멤버의 최근 반응 수
-FEAR_OPEN_P = 0.01    # 계기(두려움 화제·막 나온 자기 편)가 있어도 100번에 한 번꼴로만 마음이 열린다 (사람이 정함)
-REPLAY_MAX = 500    # ponytail: 오래 끊겼던 시청자는 최근 것만 받는다. 모자라면 나눠 보낸다
+FEAR_OPEN_P = 0.01    # 계기(두려움 화제·막 나온 자기 편)가 있어도 100번에 한 번꼴로만 마음이 열린다
+REPLAY_MAX = 500    # shortcut: 오래 끊겼던 시청자는 최근 것만 받는다. 모자라면 나눠 보낸다
 LOCKED_DB_TIMEOUT_S = 3.0  # 가정. 발행 잠금 안의 저장·조회 상한. 한 번의 멈춤이 다른 멤버를 계속 막지 않게
 
 Gate = Callable[[str], Awaitable[list[str]]]  # 빈 목록 = 통과, 예외 = 차단
@@ -299,7 +299,7 @@ class BroadcastStore:
 class Hub:
     """시청자 분배. 저장과 전달을 잠금 하나로 직렬화해 broadcast_id 순서와 전송 순서를 맞춘다.
 
-    ponytail: 프로세스 안 대기열이고 느린 시청자의 것은 계속 쌓인다(동시 10명 기준).
+    shortcut: 프로세스 안 대기열이고 느린 시청자의 것은 계속 쌓인다(동시 10명 기준).
     서버를 늘리면 Redis pub/sub 같은 중계로 바꾼다.
     """
 
@@ -398,7 +398,7 @@ class Station:
             triggered = (touches_fear(reply.body, self.spec["members"][member_id])
                          or member_id in open_members(self.canon.episodes, seq, self.published_at, now))
             fear_open = triggered and self.rng.random() < FEAR_OPEN_P
-            # ponytail: 상황은 시간대와 두려움만 본다. 답장 종류·사건 태그 분류는 아직 없다
+            # shortcut: 상황은 시간대와 두려움만 본다. 답장 종류·사건 태그 분류는 아직 없다
             situation = Situation(time=current_band(now).time_tag, event="idle", fan_reply="none",
                                   leak_ok=fear_open)
             examples = select_examples(self.bank, member_id, situation, seq, list(self.shown[member_id]),

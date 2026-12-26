@@ -127,7 +127,7 @@ def select_examples(bank: dict[str, list[Example]], member_id: str, situation: S
 
 
 # 반복·복붙 검사 ---------------------------------------------------------------
-# ponytail: 실측 전 임시 문턱값. 방송 로그로 오탐·누락을 보고 조정한다
+# shortcut: 실측 전 임시 문턱값. 방송 로그로 오탐·누락을 보고 조정한다
 REPEAT_THRESHOLD = 0.6
 COPY_THRESHOLD = 0.7
 MIN_CHARS = 5  # 이보다 짧은 메시지('응', 'ㅋㅋㅋ')는 비교하지 않는다

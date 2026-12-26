@@ -92,7 +92,7 @@ def make_today(events: list[dict], spec: dict, published_seq: int, clock, *,
                rng: random.Random | None = None, n: int = 3):
     """오늘의 사건을 하루에 한 번만 뽑아 돌려주는 함수. 날이 바뀌면 다시 뽑는다.
 
-    ponytail: 쓴 날짜(last_used)는 메모리에만 있어 서버를 다시 켜면 쿨다운이 처음부터다. 잦으면 DB에 둔다.
+    shortcut: 쓴 날짜(last_used)는 메모리에만 있어 서버를 다시 켜면 쿨다운이 처음부터다. 잦으면 DB에 둔다.
     """
     from .world import WorldState
 
@@ -118,7 +118,7 @@ def open_members(episodes: list[dict], published_seq: int, published_at: date | 
                  days: int = OPEN_DAYS) -> set[str]:
     """지금 두려움에 마음이 열린 멤버: 막 나온 편의 주인공.
 
-    ponytail: 주인공이 없는 편(01·07·08)은 아무도 열지 않는다. 큰 편에 한두 명을 고르려면 여기서 뽑는다.
+    shortcut: 주인공이 없는 편(01·07·08)은 아무도 열지 않는다. 큰 편에 한두 명을 고르려면 여기서 뽑는다.
     """
     if published_at is None:
         return set()

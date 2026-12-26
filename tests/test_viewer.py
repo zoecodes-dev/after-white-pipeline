@@ -27,7 +27,7 @@ def test_page_lets_the_fan_pick_each_of_five_members():
         assert f'value="{member_id}"' in html and member["name"] in html
 
 
-def test_page_uses_the_canon_palette():   # 바탕은 흰색(사람이 정함). 멤버 색과 글자색만 정본을 따른다
+def test_page_uses_the_canon_palette():   # 바탕은 흰색. 멤버 색과 글자색만 정본을 따른다
     html = page().lower()
     for color in ["#141B33", *(m["attrs"]["color"] for m in MEMBERS.values())]:
         assert color.lower() in html
@@ -42,7 +42,7 @@ def test_page_has_no_angel_imagery_and_no_production_terms():
     assert "<img" not in html and not any(w in html for w in ("날개", "후광", "production", "제작"))
 
 
-def test_chat_app_is_titled_hwit():   # 그룹 이름이 아니라 멤버들이 사는 세계 이름(사람이 정함)
+def test_chat_app_is_titled_hwit():   # 그룹 이름이 아니라 멤버들이 사는 세계 이름
     html = page()
     assert "<title>HWIT 흐윗</title>" in html and "<header><b>HWIT 흐윗</b>" in html
     assert "AFTER WHITE" not in html

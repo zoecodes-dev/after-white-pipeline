@@ -75,7 +75,7 @@ async def judge_naturalness(guard: Guard, judge: Backend, text: str, reply: str,
 
 def ai_tells(responses: dict[str, tuple[str, list[str]]]) -> dict[str, list[str]]:
     """case_id → (멤버, 보낸 메시지)에서 AI 티 신호를 찾는다. 참고 지표이며 전송을 막지 않는다."""
-    # ponytail: 기준값과 표현 목록은 첫 실행 전의 어림이다. 사람 표시와 비교해 조정한다.
+    # shortcut: 기준값과 표현 목록은 첫 실행 전의 어림이다. 사람 표시와 비교해 조정한다.
     openings = Counter((member, messages[0]) for member, messages in responses.values())
     all_questions = len(responses) > 1 and all(
         messages[-1].rstrip(" ✦~ㅋㅎ").endswith("?") for _, messages in responses.values())
@@ -343,7 +343,7 @@ def check_eval_db(eval_url: str | None, live_url: str | None) -> str:
             return ("127.0.0.1" if host in ("localhost", "::1") else host, str(info.get("port") or 5432),
                     info.get("dbname") or info.get("user"), info.get("options"))
 
-        # ponytail: 접속 문자열만 비교하는 1차 확인이다. 별명 호스트나 options만 다른 같은 DB는
+        # shortcut: 접속 문자열만 비교하는 1차 확인이다. 별명 호스트나 options만 다른 같은 DB는
         # 여기를 지나가고, 비우기 직전 prepare의 이름 확인에서 걸린다.
         if target(eval_url) == target(live_url):
             raise ValueError("EVAL_DATABASE_URL이 DATABASE_URL과 같은 DB임. 평가 전용 DB를 쓴다")
@@ -353,7 +353,7 @@ def check_eval_db(eval_url: str | None, live_url: str | None) -> str:
 async def prepare(conn, seed: dict, spec: dict, embedder: Embedder) -> None:
     """실행마다 정본을 적재하고 지난 실행의 세계 상태와 멤버 기억을 비운다. 결과 표는 남긴다.
     접속한 DB나 스키마 이름에 eval 단어(`_`로 구분)가 없으면 아무것도 쓰기 전에 거절한다."""
-    # ponytail: 이름만 본다. 모자라면 평가 DB에 표시 표를 둔다.
+    # shortcut: 이름만 본다. 모자라면 평가 DB에 표시 표를 둔다.
     cursor = await conn.execute("SELECT current_database(), current_schema()")
     names = await cursor.fetchone()
     if not any("eval" in (name or "").split("_") for name in names):
