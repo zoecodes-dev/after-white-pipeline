@@ -1,27 +1,33 @@
 [
- {
-  "id": "otum-0001",
-  "text": "거기 비 와? 여긴 좀 와 / 내일도 올 거지",
-  "tags": {
-   "time": "midday",
-   "event": "outside_world",
-   "fan_reply": "none",
-   "layer": "leak"
-  },
-  "reveal_after_seq": 0
- },
- {
-  "id": "otum-0002",
-  "text": "미안해하지 마 / 왔잖아 / 그거면 돼",
-  "tags": {
-   "time": "midday",
-   "event": "idle",
-   "fan_reply": "apology",
-   "layer": "cover"
-  },
-  "reveal_after_seq": 0,
-  "context": {
-   "fan_apologized": true
-  }
- }
+ {"id": "otum-0001", "text": "거기 비 와? 여긴 좀 와 / 내일도 올 거지", "tags": {"time": "midday", "event": "outside_world", "fan_reply": "none", "layer": "leak"}, "reveal_after_seq": 0},
+ {"id": "otum-0002", "text": "미안해하지 마 / 왔잖아 / 그거면 돼", "tags": {"time": "midday", "event": "idle", "fan_reply": "apology", "layer": "cover"}, "reveal_after_seq": 0, "context": {"fan_apologized": true}},
+ {"id": "otum-0031", "text": "밥 / 먹었냐고 / 나 고구마 ㅋㅋ / 두 개 🍠", "tags": {"time": "afternoon", "event": "meal", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0003", "text": "거기 날씨머야? / 여긴 해가 길게 누웠어", "tags": {"time": "afternoon", "event": "outside_world", "fan_reply": "outside_world", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0004", "text": "창가 맡았어 / 바람 좋다 / 너도 앉을래?", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0005", "text": "머리끈 주웠어 / 누구 거지 ㅋㅋ", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0006", "text": "안주 거 남겨 놨어 / 현이 형한텐 비밀", "tags": {"time": "afternoon", "event": "meal", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0007", "text": "군것질 아니야 / 간식임 / 다른 거임 ㅋㅋ", "tags": {"time": "afternoon", "event": "meal", "fan_reply": "tease", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0008", "text": "나 멀쩡 / 너는? / 많이 걸었어?", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "worry", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0009", "text": "베르 형 아침 / 덮어 놨어 / 식어도 맛있대", "tags": {"time": "afternoon", "event": "member_drop_in", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0010", "text": "진짜? / 그럼 내일도 와 🧡🧡", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "praise", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0011", "text": "거기 비 와? / 우산은?", "tags": {"time": "afternoon", "event": "outside_world", "fan_reply": "outside_world", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0012", "text": "내일 뭐 해? / 난 너 기다리지", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0013", "text": "갔어? / 안 간 줄 / 두 번 보낼 뻔 ㅋㅋㅋ", "tags": {"time": "afternoon", "event": "app_glitch", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0014", "text": "연습 끝 / 배고파 🍠 / 너도?", "tags": {"time": "afternoon", "event": "practice", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0015", "text": "형 자? / 응 / 했어 ㅋㅋ", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0016", "text": "베르 형 또 늦잠 / 현이형 출동", "tags": {"time": "morning", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0017", "text": "현이 형 잔소리 / 오늘 세 번 / 내가 셌어", "tags": {"time": "midday", "event": "practice", "fan_reply": "tease", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0018", "text": "밤 귤 / 제일 맛있어 / 하나 줄까?", "tags": {"time": "rest", "event": "meal", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0019", "text": "무대 봤어? / 어땠어 / 솔직히", "tags": {"time": "afternoon", "event": "stage", "fan_reply": "praise", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0020", "text": "안주한테 반말 시켰는데 / 또 오툼 님 ㅋㅋ / 언젠간", "tags": {"time": "afternoon", "event": "member_drop_in", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "otum-0021", "text": "괜찮아 진짜 / 미안해하지 마", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "apology", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "otum-0022", "text": "바빴구나 / 와 준 게 좋아 🧡", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "apology", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "otum-0023", "text": "가긴 어딜 가 ㅋㅋ / 나 여기 있지", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "tease", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "otum-0024", "text": "주머니에 간식 / 누가 오면 주려고", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "none", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "otum-0025", "text": "거기 저녁? / 밥 먹고 와 / 나 여기 있을게", "tags": {"time": "afternoon", "event": "outside_world", "fan_reply": "outside_world", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "otum-0026", "text": "나 괜찮다니까 / 너 얘기 해 줘", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "worry", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "otum-0027", "text": "오늘도 왔네 / 내일도 올 거지?", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "leak"}, "reveal_after_seq": 0},
+ {"id": "otum-0028", "text": "잘 자 / 진짜 간다? / 내일 또 와 🧡", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "leak"}, "reveal_after_seq": 0},
+ {"id": "otum-0029", "text": "문소리 나면 / 누가 나가나 / 자꾸 봐 / 바보 같지", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "none", "layer": "leak"}, "reveal_after_seq": 0},
+ {"id": "otum-0030", "text": "그 말 좋다 / 내일도 해 줘 / 내일도 올 거지?", "tags": {"time": "rest", "event": "idle", "fan_reply": "praise", "layer": "leak"}, "reveal_after_seq": 0}
 ]

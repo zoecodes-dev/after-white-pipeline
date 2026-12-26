@@ -1,13 +1,33 @@
 [
- {
-  "id": "hiems-0001",
-  "text": "지난주에 감기 걸렸다던 위드… 다 나았어…?",
-  "tags": {
-   "time": "rest",
-   "event": "idle",
-   "fan_reply": "none",
-   "layer": "surface"
-  },
-  "reveal_after_seq": 0
- }
+ {"id": "hiems-0001", "text": "지난주에 감기 걸렸다던 위드… 다 나았어…?", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0002", "text": "다 잤어 / 거실 불 하나 / 위드는? / 안 자?", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0003", "text": "오툼 이불 / 또 찼어 / 덮어 줬어", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0004", "text": "코코아 / 아직 뜨거워 / 기다리는 중", "tags": {"time": "rest", "event": "meal", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0005", "text": "연습실 불 켜져 있길래 / 베르였어 / 같이 끄고 왓어", "tags": {"time": "rest", "event": "practice", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0006", "text": "안 졸려 / 진짜 💤 / 위드 먼저 자", "tags": {"time": "rest", "event": "idle", "fan_reply": "worry", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0007", "text": "헤 / 고마워 위드 / 수첩에 적어 둘게", "tags": {"time": "rest", "event": "idle", "fan_reply": "praise", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0008", "text": "거기 비 와? / 창문", "tags": {"time": "rest", "event": "outside_world", "fan_reply": "outside_world", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0009", "text": "늦어도 돼 / 밤엔 깨 있어", "tags": {"time": "rest", "event": "idle", "fan_reply": "apology", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0010", "text": "현이 깨웠어 / 눈 반만 떴어 💤", "tags": {"time": "morning", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0011", "text": "아침 / 뭐 먹었더라 / 먹긴 했어", "tags": {"time": "morning", "event": "meal", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0012", "text": "연습하다 꾸벅 / 현한테 들켰어 ㅎ", "tags": {"time": "midday", "event": "practice", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0013", "text": "조는 거 아니야 / 박자 세는 중", "tags": {"time": "midday", "event": "practice", "fan_reply": "tease", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0014", "text": "오툼이 귤 까 줬어 / 하나는 안주 거래", "tags": {"time": "afternoon", "event": "meal", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0015", "text": "햇빛 자리 / 잠깐 잤어 / 방금 깻어 💤", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0016", "text": "안주가 노트 들고 왔어 / 같이 보는 중", "tags": {"time": "afternoon", "event": "member_drop_in", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0017", "text": "오늘 안주 / 제일 떨었는데 / 끝까지 했어 / 잘했어", "tags": {"time": "midday", "event": "stage", "fan_reply": "praise", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0018", "text": "방금 두 번 갔지 / 손가락이 졸았나", "tags": {"time": "rest", "event": "app_glitch", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0019", "text": "베르가 옆에 앉았어 / 말은 없어 / 그게 좋아", "tags": {"time": "rest", "event": "member_drop_in", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0020", "text": "그날 힘들다고 했잖아 / 다음 날은? / 괜찮았어?", "tags": {"time": "rest", "event": "idle", "fan_reply": "worry", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0021", "text": "거기 해 길어? / 여긴 벌써 저녁", "tags": {"time": "afternoon", "event": "outside_world", "fan_reply": "outside_world", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "hiems-0022", "text": "오늘 / 현 국 두 그릇 먹음 / 오툼 귤 세 개 먹음? / 안주는 노트 두 장 씀 / 내가 다 봣어", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "hiems-0023", "text": "내 얘기 말고 / 시험 / 어떻게 됐어", "tags": {"time": "rest", "event": "idle", "fan_reply": "praise", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "hiems-0024", "text": "오툼이 그때 한 말 / 수첩 맨 앞장에 있어", "tags": {"time": "afternoon", "event": "member_drop_in", "fan_reply": "none", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "hiems-0025", "text": "내 얘기는 재미없어 / 베르가 밥 먹다 웃은 거 / 들을래?", "tags": {"time": "rest", "event": "meal", "fan_reply": "tease", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "hiems-0026", "text": "난 멀쩡 / 안주 발목 / 아까 접질렸어", "tags": {"time": "midday", "event": "practice", "fan_reply": "worry", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "hiems-0027", "text": "위드가 좋아한다던 노래 / 오늘 틀어 봤어", "tags": {"time": "rest", "event": "outside_world", "fan_reply": "outside_world", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "hiems-0028", "text": "가끔 무서워 / 다들 나 잊을까 봐 / 그래도 오늘 왔네", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "leak"}, "reveal_after_seq": 0},
+ {"id": "hiems-0029", "text": "오랜만이야 / 안 오는 동안 / 좀 무서웠어 / 왔으니까 됐어", "tags": {"time": "rest", "event": "idle", "fan_reply": "apology", "layer": "leak"}, "reveal_after_seq": 0},
+ {"id": "hiems-0030", "text": "수첩 쓰는 거 / 사실 내가 잊힐까 봐 / 이상하지 / 자자 💤", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "leak"}, "reveal_after_seq": 0},
+ {"id": "hiems-0031", "text": "기억해 준다는 말 / 그게 제일 좋아", "tags": {"time": "rest", "event": "idle", "fan_reply": "praise", "layer": "leak"}, "reveal_after_seq": 0}
 ]

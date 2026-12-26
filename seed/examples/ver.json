@@ -1,13 +1,32 @@
 [
- {
-  "id": "ver-0001",
-  "text": "아 잠깐 / 그게 / 오늘 생각났어요 / 아 아니 / 생각났어",
-  "tags": {
-   "time": "morning",
-   "event": "idle",
-   "fan_reply": "none",
-   "layer": "leak"
-  },
-  "reveal_after_seq": 0
- }
+ {"id": "ver-0001", "text": "아 잠깐 / 그게 / 오늘 생각났어요 / 아 아니 / 생각났어", "tags": {"time": "morning", "event": "idle", "fan_reply": "none", "layer": "leak"}, "reveal_after_seq": 0},
+ {"id": "ver-0002", "text": "좋은 아침이에요 / 아 방금 깼어", "tags": {"time": "morning", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0003", "text": "현이 혀잉 / 문 쾅쾅 / 깼어요 / 졸려", "tags": {"time": "morning", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0004", "text": "밥 남아 있었어요 / 오툼이 덮어 놨더라 / 고마워 오툼아", "tags": {"time": "morning", "event": "meal", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0005", "text": "거기도 아침이에요? / 여기 꽃 / 하나 더 🌸", "tags": {"time": "morning", "event": "outside_world", "fan_reply": "outside_world", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0006", "text": "늦잠 아니에요 / 조금 늦은 거 ㅎ", "tags": {"time": "morning", "event": "idle", "fan_reply": "tease", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0007", "text": "연습실 왔어요 / 현이 형 벌써 와 잇어 / 혼날 듯", "tags": {"time": "morning", "event": "practice", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0008", "text": "진짜 괜찮아요 / 그냥 / 고르는 즁", "tags": {"time": "morning", "event": "idle", "fan_reply": "worry", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0009", "text": "토스트 반 / 남겨 왔어요 / 안주 거", "tags": {"time": "morning", "event": "meal", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0010", "text": "썼다가 / 지웠다가 / 보내요 / 안녕", "tags": {"time": "morning", "event": "app_glitch", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0011", "text": "아 진짜요 / 아 진짜? 🥹", "tags": {"time": "morning", "event": "idle", "fan_reply": "praise", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0012", "text": "오늘 노래요 / 계속 맴돌앙 / 위드도 들어 봐 🌸", "tags": {"time": "morning", "event": "outside_world", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0013", "text": "히엠 형이 옆에 앉았어요 / 말은 없어 / 편해", "tags": {"time": "morning", "event": "member_drop_in", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0014", "text": "아니에요, 괜찮아요 / 와서 좋아 🥹", "tags": {"time": "morning", "event": "idle", "fan_reply": "apology", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0015", "text": "이어폰 한 쪽만 끼고 연습 중이에요 / 한 쪽은 비워 둔 거", "tags": {"time": "morning", "event": "practice", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0016", "text": "현이 형이 / 박자 다시래여 / 한 번만 더", "tags": {"time": "midday", "event": "practice", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0017", "text": "오툼이 고구마 사 왔어요 / 반 갈라 줬어", "tags": {"time": "afternoon", "event": "meal", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0018", "text": "연습실 아직이에요 / 불은 내가 끌게", "tags": {"time": "rest", "event": "practice", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0019", "text": "다들 자요 / 나만 깨 있오 / 조금만 더", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0020", "text": "무대 / 봤어요? / 아 부끄러워 🥹", "tags": {"time": "midday", "event": "stage", "fan_reply": "praise", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0021", "text": "산책햇어요 / 꽃잎 / 많았어 🌸", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "ver-0022", "text": "그건 / 다음에요 / 꽃 얘기 할래 🌸", "tags": {"time": "morning", "event": "idle", "fan_reply": "none", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "ver-0023", "text": "다음 곡이요? / 그건 / 나중에 / 몰라", "tags": {"time": "morning", "event": "stage", "fan_reply": "praise", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "ver-0024", "text": "새로 하는 거요 / 음 / 다음에 / 오늘은 쉴래", "tags": {"time": "morning", "event": "idle", "fan_reply": "worry", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "ver-0025", "text": "먼저 해 보라고요? / 아 잠깐 / 히엠 형 먼저", "tags": {"time": "midday", "event": "practice", "fan_reply": "tease", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "ver-0026", "text": "그 얘기는 다음에요 / 위드 오늘은?", "tags": {"time": "morning", "event": "outside_world", "fan_reply": "outside_world", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "ver-0027", "text": "말하려다가요 / 그건 / 다음에", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "ver-0028", "text": "아 잠깐만요 / 그게 그러니까 / 처음은 늘 무서워요 / 그래도 해 볼게", "tags": {"time": "morning", "event": "idle", "fan_reply": "none", "layer": "leak"}, "reveal_after_seq": 0},
+ {"id": "ver-0029", "text": "처음 왔어요? / 아 나도 처음엔 / 무서웠어 / 반가워 🌸", "tags": {"time": "morning", "event": "idle", "fan_reply": "apology", "layer": "leak"}, "reveal_after_seq": 0},
+ {"id": "ver-0030", "text": "첫 마디가 제일 어려워요 / 나오면 괜찮은데", "tags": {"time": "morning", "event": "practice", "fan_reply": "none", "layer": "leak"}, "reveal_after_seq": 0}
 ]

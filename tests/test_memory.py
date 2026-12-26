@@ -390,3 +390,106 @@ def test_now_hidden_fan_memory_is_never_offered_to_the_extractor(memory_db):
     [(_, prompt)] = backend.calls
     assert hidden not in prompt and "1. 시험 기간" in prompt
     assert spoiler_hits(prompt, canon, 3, "ver") == []
+
+
+# 이어지는 대화: 최근 것은 원문, 밀려난 것은 요약 ---------------------------------
+def add_talk(url, reply, *said, fan=FAN, member="ver", seq=3):
+    """위드 답장 하나와 거기에 보낸 멤버 메시지. said가 없으면 아직 답하지 않은 답장."""
+    rows(url, "INSERT INTO fans (fan_id) VALUES (%s) ON CONFLICT DO NOTHING RETURNING 1", (fan,))
+    [(reply_id,)] = rows(url, "INSERT INTO fan_replies (fan_id, to_member, body) VALUES (%s, %s, %s) RETURNING reply_id",
+                         (fan, member, reply))
+    for body in said:
+        rows(url, "INSERT INTO broadcasts (member_id, published_seq, body, kind, reply_id) "
+                  "VALUES (%s, %s, %s, 'reaction', %s) RETURNING 1", (member, seq, body, reply_id))
+
+
+def summarized(summary):
+    return FakeBackend(json.dumps({"context": None, "claims": [], "summary": summary}, ensure_ascii=False))
+
+
+def remember_last(url, n, backend):
+    return use(url, lambda m: m.remember("ver", 3, [f"답 {n}"], (FAN, f"말 {n}")), backend=backend)
+
+
+def test_recall_returns_the_last_turns_of_this_fan_and_member_only(memory_db):
+    for n in range(1, 9):
+        add_talk(memory_db, f"말 {n}", f"답 {n}", "ㅋㅋ")
+    add_talk(memory_db, "다른 위드의 말", "응", fan=OTHER_FAN)
+    add_talk(memory_db, "다른 멤버에게 한 말", "응", member="otum")
+    add_talk(memory_db, "나중 편 얘기", "응", seq=5)
+    add_talk(memory_db, "아직 답이 없는 말")
+    assert recall(memory_db, seq=3).recent == [(f"말 {n}", f"답 {n} / ㅋㅋ") for n in range(3, 9)]
+    assert recall(memory_db, seq=3, fan=None).recent == []
+
+
+def test_recent_turns_leave_out_names_and_now_hidden_words(memory_db):
+    """이름은 이번 답장에서 온 것만 전송 게이트가 대조한다. 지난 답장의 이름은 여기서 막아야 모두에게 나가지 않는다."""
+    add_talk(memory_db, "내 이름은 민지야", "반가워요")
+    add_talk(memory_db, stale_hidden(3), "그래요?")
+    add_talk(memory_db, "뭐 먹었어?", "토스트요")
+    assert recall(memory_db, seq=3).recent == [("뭐 먹었어?", "토스트요")]
+
+
+def test_member_memory_does_not_repeat_what_recent_turns_already_show(memory_db):
+    add_talk(memory_db, "뭐 해?", "산책했어")
+    add_member_memory(memory_db, "산책했어")
+    assert recall(memory_db, seq=3).member == []
+
+
+def test_turns_pushed_out_of_the_window_are_folded_into_a_summary(memory_db):
+    for n in range(1, 7):
+        add_talk(memory_db, f"말 {n}", f"답 {n}")
+    backend = FakeBackend(NOTHING)
+    remember_last(memory_db, 6, backend)
+    assert "합칠 대화" not in backend.calls[0][1]  # 창 안에 다 들어 있으면 요약하지 않는다
+
+    add_talk(memory_db, "말 7", "답 7")
+    backend = summarized("위드가 말 1을 했다")
+    remember_last(memory_db, 7, backend)
+    [(system, prompt)] = backend.calls
+    pushed = prompt.split("[합칠 대화")[1]
+    assert "말 1" in pushed and "답 1" in pushed and "말 2" not in pushed and "summary" in system
+    assert recall(memory_db, seq=3).summary == "위드가 말 1을 했다"
+    assert recall(memory_db, seq=2).summary is None        # 더 이른 공개 시점에는 꺼내지 않는다
+    assert recall(memory_db, seq=3, fan=OTHER_FAN).summary is None
+    assert recall(memory_db, seq=3, member="otum").summary is None
+
+    add_talk(memory_db, "말 8", "답 8")
+    backend = summarized("위드가 말 1과 2를 했다")
+    remember_last(memory_db, 8, backend)
+    prompt = backend.calls[0][1]
+    assert "위드가 말 1을 했다" in prompt                    # 옛 요약에 이어 붙인다
+    assert "말 2" in prompt.split("[합칠 대화")[1] and "답 1" not in prompt
+    assert recall(memory_db, seq=3).summary == "위드가 말 1과 2를 했다"
+
+
+def test_failed_summary_is_retried_and_loses_no_turn(memory_db):
+    for n in range(1, 8):
+        add_talk(memory_db, f"말 {n}", f"답 {n}")
+    for broken in (FakeBackend("모르겠어요"), FakeBackend(NOTHING)):
+        remember_last(memory_db, 7, broken)
+        assert recall(memory_db, seq=3).summary is None
+    backend = summarized("위드가 말 1을 했다")
+    remember_last(memory_db, 7, backend)
+    assert "말 1" in backend.calls[0][1].split("[합칠 대화")[1]
+
+
+@pytest.mark.parametrize("bad", ["이름은 민지", "HIDDEN"])
+def test_unsafe_summary_never_replaces_the_kept_one(memory_db, bad):
+    for n in range(1, 8):
+        add_talk(memory_db, f"말 {n}", f"답 {n}")
+    remember_last(memory_db, 7, summarized("위드가 말 1을 했다"))
+    add_talk(memory_db, "말 8", "답 8")
+    remember_last(memory_db, 8, summarized(stale_hidden(3) if bad == "HIDDEN" else bad))
+    assert recall(memory_db, seq=3).summary == "위드가 말 1을 했다"
+
+
+def test_names_and_hidden_words_are_not_sent_to_be_summarized(memory_db):
+    add_talk(memory_db, "내 이름은 민지야", "반가워요")
+    add_talk(memory_db, stale_hidden(3), "그래요?")
+    for n in range(1, 8):
+        add_talk(memory_db, f"말 {n}", f"답 {n}")
+    backend = summarized("위드가 말 1을 했다")
+    remember_last(memory_db, 7, backend)
+    prompt = backend.calls[0][1]
+    assert "민지" not in prompt and stale_hidden(3) not in prompt and "말 1" in prompt

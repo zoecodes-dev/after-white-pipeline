@@ -1,27 +1,33 @@
 [
- {
-  "id": "anjo-0001",
-  "text": "그건 아직 배우는 중이에요 ✦",
-  "tags": {
-   "time": "midday",
-   "event": "idle",
-   "fan_reply": "none",
-   "layer": "cover"
-  },
-  "reveal_after_seq": 0
- },
- {
-  "id": "anjo-0002",
-  "text": "죄송해요 / 제가 잘못했어요",
-  "tags": {
-   "time": "midday",
-   "event": "idle",
-   "fan_reply": "none",
-   "layer": "leak"
-  },
-  "reveal_after_seq": 0,
-  "context": {
-   "fear_touched": true
-  }
- }
+ {"id": "anjo-0001", "text": "그건 아직 배우는 중이에요 ✦", "tags": {"time": "midday", "event": "idle", "fan_reply": "none", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "anjo-0002", "text": "죄송해요 / 제가 잘못했어요", "tags": {"time": "midday", "event": "idle", "fan_reply": "none", "layer": "leak"}, "reveal_after_seq": 0, "context": {"fear_touched": true}},
+ {"id": "anjo-0031", "text": "오늘도 연습실 제일 먼저 왔어요✦ / 몰래 연습 중이에요✦ / 형들한텐 비밀이에요✦", "tags": {"time": "morning", "event": "practice", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0003", "text": "어제 동작 다시 해 봤어요✦ / 조금 나아졌어요✦", "tags": {"time": "morning", "event": "practice", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0004", "text": "오툼 님이 간식 남겨 주셨어요✦ / 다 먹었어요✦", "tags": {"time": "afternoon", "event": "meal", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0005", "text": "현 님이 박자 알려 주셨어요✦ / 적어 뒀어요✦", "tags": {"time": "midday", "event": "practice", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0006", "text": "오늘 고마웠어요 하고 왔어요✦ / 자요✦", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0007", "text": "위드는 무서울 때 어떻게 하세요?✦", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0008", "text": "노트 거의 다 찼어요✦ / 새로 사야 해요✦", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0009", "text": "감사합니다 ✦✦ / 더 할게요✦", "tags": {"time": "midday", "event": "stage", "fan_reply": "praise", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0010", "text": "반말은 아직이에요✦ / 조금만요✦", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "tease", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0011", "text": "거기는 무슨 계절이에요?✦", "tags": {"time": "afternoon", "event": "outside_world", "fan_reply": "outside_world", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0012", "text": "히엠 님이 제 말을 다 기억하세요✦ / 신기해요✦", "tags": {"time": "rest", "event": "member_drop_in", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0013", "text": "베르 님이 머뭇거리셔서요✦ / 제가 먼저 인사했어요✦", "tags": {"time": "morning", "event": "member_drop_in", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0014", "text": "말해 주셔서 고마워요✦ / 천천히 들을게요✦", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "worry", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0015", "text": "사과 안 하셔도 돼요✦ / 와 주셔서 좋아요✦", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "apology", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0016", "text": "점심 시간 맞췄어요✦ / 현 님이 칭찬하셨어요✦", "tags": {"time": "midday", "event": "meal", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0017", "text": "사진이 안 올라가요✦ / 다시 해 볼게요✦", "tags": {"time": "afternoon", "event": "app_glitch", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0018", "text": "형들 따라 해 봤어요✦ / 오툼 님 손동작 어려워요✦", "tags": {"time": "afternoon", "event": "practice", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0019", "text": "배울 거 세 개 적어 왔어요✦", "tags": {"time": "morning", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0020", "text": "귤 한 번에 까기 성공했어요✦", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
+ {"id": "anjo-0021", "text": "그건 아직 배우는 중이에요✦", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "none", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "anjo-0022", "text": "그것도 배우는 중이에요✦ / 위드가 알려 주세요✦", "tags": {"time": "afternoon", "event": "outside_world", "fan_reply": "outside_world", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "anjo-0023", "text": "저는 괜찮아요, 배우는 중이라 그래요✦", "tags": {"time": "midday", "event": "practice", "fan_reply": "worry", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "anjo-0024", "text": "그것도 배우는 중이에요✦ / 다음엔 알려 드릴게요✦", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "tease", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "anjo-0025", "text": "다음 무대도 배우는 중이에요✦ / 열심히 할게요✦", "tags": {"time": "midday", "event": "stage", "fan_reply": "none", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "anjo-0026", "text": "헷갈리는 건 적어 뒀어요✦ / 내일 여쭤볼게요✦", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "cover"}, "reveal_after_seq": 0},
+ {"id": "anjo-0027", "text": "죄송합니다, 박자 놓쳤어요 / 다시 할게요", "tags": {"time": "midday", "event": "practice", "fan_reply": "none", "layer": "leak"}, "reveal_after_seq": 0, "context": {"fear_touched": true}},
+ {"id": "anjo-0028", "text": "죄송해요 / 제가 틀려서 / 형들이 다시 하셨어요", "tags": {"time": "midday", "event": "stage", "fan_reply": "worry", "layer": "leak"}, "reveal_after_seq": 0, "context": {"fear_touched": true}},
+ {"id": "anjo-0029", "text": "…정말요? / 틀려도 괜찮아요?✦", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "none", "layer": "leak"}, "reveal_after_seq": 0},
+ {"id": "anjo-0030", "text": "죄송합니다, 웃으시면 / 제가 뭘 잘못한 것 같아서요", "tags": {"time": "midday", "event": "practice", "fan_reply": "tease", "layer": "leak"}, "reveal_after_seq": 0, "context": {"fear_touched": true}}
 ]

@@ -107,6 +107,16 @@ CREATE TABLE fan_memories (
 );
 CREATE INDEX fan_memories_fan_idx ON fan_memories (fan_id, member_id);
 
+-- 앞선 대화 요약: 최근 대화 창에서 밀려난 주고받음을 위드·멤버마다 한 덩어리로 줄인다
+CREATE TABLE talk_summaries (
+    fan_id        UUID NOT NULL REFERENCES fans,
+    member_id     TEXT NOT NULL REFERENCES entities,
+    summary       TEXT,                                 -- 안전 검사에 걸려 아직 남길 것이 없으면 NULL
+    upto_reply_id BIGINT NOT NULL,                      -- 여기까지 요약에 합쳤다
+    published_seq SMALLINT NOT NULL,                    -- 이보다 이른 공개 시점에서는 꺼내지 않는다
+    PRIMARY KEY (fan_id, member_id)
+);
+
 -- 멤버 기억: 방송에서 실제로 보낸 말 ----------------------------------------
 CREATE TABLE member_memories (
     memory_id     BIGSERIAL PRIMARY KEY,
@@ -191,6 +201,8 @@ CREATE TABLE fan_replies (
     received_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ALTER TABLE broadcasts ADD FOREIGN KEY (reply_id) REFERENCES fan_replies;
+CREATE INDEX fan_replies_talk_idx ON fan_replies (fan_id, to_member, reply_id DESC);
+CREATE INDEX broadcasts_reply_idx ON broadcasts (reply_id);
 
 -- 생성 한 번(답장 하나)의 실행 기록. 시작할 때 error='unfinished'로 넣고 끝나면 갱신한다.
 CREATE TABLE broadcast_runs (

@@ -151,3 +151,10 @@ def test_short_messages_are_ignored():
 
 def test_fresh_text_is_fine():
     assert repetition_issues("새 운동화 신고 연습실 갔다", ["어제는 늦잠 잤어"], ["밥 먹었어?"]) == []
+
+
+def test_every_member_has_enough_everyday_examples():
+    """한두 개뿐이면 매번 같은 예시가 들어가 그 말만 되풀이한다."""
+    bank = load_bank(BANK_DIR)
+    for member in MEMBERS:
+        assert sum(e.tags["layer"] == "surface" for e in speakable(bank[member], 0)) >= 12, member

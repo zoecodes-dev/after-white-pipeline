@@ -123,6 +123,8 @@ async def build_station(pool, settings: Settings, backend: Backend, selector: Ba
     async with pool.connection() as conn:
         await init_world(conn, spec, settings.published_seq)
     guard = Guard(canon, spec, local_embedder=local_only(embedder), checker=checker)
+    for member_id in spec["members"]:  # 대조할 문장의 벡터도 미리 구한다. 첫 답장이 5초쯤 늦어진다
+        await guard.hidden_hits("시작 전에 한 번 대조한다", member_id, settings.published_seq)
     return Station(
         ReplyIntake(pool, spec["members"]), backend, selector, canon, spec, settings.published_seq, guard,
         BroadcastStore(pool),

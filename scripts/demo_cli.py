@@ -19,15 +19,15 @@ import uvicorn
 
 from afterwhite import broadcast, replies, server
 from afterwhite.embeddings import make_embedder
-from afterwhite.llm import ClaudeCLIBackend
+from afterwhite.llm import ClaudeCLIBackend, FakeBackend
 
-MODEL, SELECTOR = "claude-sonnet-5-5", "claude-haiku-5-5"  # sonnet 같은 별칭은 CLI 업데이트 때 다른 모델이 된다
+MODEL = "claude-sonnet-5-5"  # sonnet 같은 별칭은 CLI 업데이트 때 다른 모델이 된다
 TIMEOUTS = (60.0, 90.0)  # (첫 조각, 전체) 초
-BATCH_WAIT_S = 1.5       # 혼자 쓰므로 답장을 10초씩 모으지 않는다
+BATCH_WAIT_S = 0.3       # 혼자 쓰므로 답장을 10초씩 모으지 않는다
 
 
 def make_app(url: str, seq: int):
-    replies.BATCH_WAIT_S, replies.SELECT_TIMEOUT_S, broadcast.SEARCH_TIMEOUT_S = BATCH_WAIT_S, 30.0, 5.0
+    replies.BATCH_WAIT_S, broadcast.SEARCH_TIMEOUT_S = BATCH_WAIT_S, 5.0
     build = server.build_station
 
     async def patient(*args, **kwargs):
@@ -36,8 +36,9 @@ def make_app(url: str, seq: int):
         return station
 
     server.build_station = patient
-    settings = server.Settings(url, seq, "claude-cli", MODEL, SELECTOR, None, "bge-m3", "hybrid")
-    return server.create_app(settings, backend=ClaudeCLIBackend(MODEL), selector=ClaudeCLIBackend(SELECTOR),
+    settings = server.Settings(url, seq, "claude-cli", MODEL, "규칙", None, "bge-m3", "hybrid")
+    return server.create_app(settings, backend=ClaudeCLIBackend(MODEL),
+                             selector=FakeBackend("{}"),  # 답장이 하나뿐이라 모델 없이 규칙으로 고른다. CLI로 부르면 3~21초 늦는다
                              embedder=make_embedder("bge-m3"))
 
 
