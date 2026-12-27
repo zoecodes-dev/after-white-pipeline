@@ -455,3 +455,24 @@ def test_frame_carries_member_time_of_sent_at():
     frame = server._frame(Event(7, "otum", "응", "2026-12-12T22:00:00+09:00"))
     band = json.loads(frame.split("data: ")[1])["band"]
     assert band == {"key": "winter", "owner": "hiems", "color": "#CBD6E6", "label": "히엠의 시간"}
+
+
+# .env.example ------------------------------------------------------------------
+def example_env():
+    lines = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+    return dict(l.split("=", 1) for l in lines if l and not l.startswith("#"))
+
+
+def test_env_example_starts_the_server_once_a_key_is_filled_in():
+    env = example_env()
+    assert env["ANTHROPIC_API_KEY"] == ""   # 저장소에 키를 두지 않는다
+    with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
+        server.load_settings(env)
+    settings = server.load_settings(env | {"ANTHROPIC_API_KEY": "test"})
+    assert (settings.backend, settings.model, settings.selector_model) == ("anthropic", "claude-sonnet-5-5", "claude-haiku-5-5")
+    assert settings.embedder == "bge-m3"    # 숨은 문장의 의미 대조는 로컬 임베딩일 때만 한다
+
+
+def test_env_file_with_keys_is_never_committed():
+    ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert ".env" in ignored and ".env.example" not in ignored

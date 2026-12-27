@@ -143,3 +143,11 @@ def test_claude_cli_loads_no_tools_or_mcp_servers():
     args = ClaudeCLIBackend("sonnet")._args("카드", "답장")
     assert args[args.index("--tools") + 1] == ""
     assert "--strict-mcp-config" in args and "--mcp-config" not in args
+
+
+def test_api_answers_have_room_for_the_memory_summary():
+    """기억 추출 응답에 400자 요약과 claim이 함께 온다. 잘리면 기억도 요약도 저장되지 않는다."""
+    from afterwhite.llm import AnthropicAPIBackend, GeminiAPIBackend, OpenAIAPIBackend
+    assert AnthropicAPIBackend("m", client=object()).max_tokens >= 1000
+    for backend in (OpenAIAPIBackend, GeminiAPIBackend):
+        assert backend("m", client=object()).max_output_tokens >= 1000

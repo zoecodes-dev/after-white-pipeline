@@ -358,6 +358,8 @@ def parse_agy_json_line(line: str) -> tuple[str, str | None]:
     return "", None
 
 
+OUTPUT_MAX = 1000  # 대사는 짧지만 기억 추출 응답에는 400자 요약과 claim이 함께 온다. 잘리면 둘 다 저장되지 않는다
+
 # 생각이 기본으로 켜진 모델과 끄는 값. 생각 토큰도 max_tokens에 들어가 답장이 잘리고 첫 조각이 늦는다.
 # shortcut: 표에 없는 모델은 기본값대로 둔다. 생각을 끌 수 없는 모델(Opus 5.5, Fable)을 쓰게 되면 max_tokens를 올린다
 THINKING_OFF = {"claude-sonnet-5-5": {"type": "between_tools"}, "claude-haiku-5-5": {"type": "disabled"}}
@@ -366,7 +368,7 @@ THINKING_OFF = {"claude-sonnet-5-5": {"type": "between_tools"}, "claude-haiku-5-
 class AnthropicAPIBackend:
     name = "anthropic-api"
 
-    def __init__(self, model: str, max_tokens: int = 400, client=None):
+    def __init__(self, model: str, max_tokens: int = OUTPUT_MAX, client=None):
         if client is None:
             import anthropic  # 선택 의존성
             client = anthropic.AsyncAnthropic()
@@ -410,7 +412,7 @@ class OpenAIAPIBackend:
 
     name = "openai-api"
 
-    def __init__(self, model: str, max_output_tokens: int = 400, client=None):
+    def __init__(self, model: str, max_output_tokens: int = OUTPUT_MAX, client=None):
         if client is None:
             import openai  # 선택 의존성
             client = openai.AsyncOpenAI()
@@ -444,7 +446,7 @@ class GeminiAPIBackend:
 
     name = "gemini-api"
 
-    def __init__(self, model: str, max_output_tokens: int = 400, client=None):
+    def __init__(self, model: str, max_output_tokens: int = OUTPUT_MAX, client=None):
         if client is None:
             from google import genai  # 선택 의존성
             client = genai.Client()   # GEMINI_API_KEY

@@ -125,14 +125,28 @@ DB를 쓰는 명령은 pgvector가 있는 PostgreSQL이 필요하다. `local`은
 
 ```bash
 pip install -e ".[dev,llm,db,server,production,local]"
+```
 
-# 적재
+**API 키로 채팅 화면 띄우기**
+
+```bash
+cp .env.example .env          # ANTHROPIC_API_KEY를 채운다. .env는 커밋되지 않는다
+set -a; source .env; set +a   # 새 터미널을 열 때마다 다시 한다
+
+# 처음 한 번 (올라마에 bge-m3가 있어야 한다: ollama pull bge-m3)
+createdb afterwhite_live
 psql "$DATABASE_URL" -f schema.sql
 python -m afterwhite.ingest
 
-# 방송 서버 (API 키 백엔드만)
-PUBLISHED_SEQ=4 BACKEND=openai MODEL=... SELECTOR_MODEL=... OPENAI_API_KEY=... \
-  uvicorn --factory afterwhite.server:create_app --timeout-graceful-shutdown 3
+# 서버를 켜고 http://127.0.0.1:8000 을 연다. 답장마다 API 비용이 든다
+uvicorn --factory afterwhite.server:create_app --timeout-graceful-shutdown 3
+```
+
+OpenAI나 Gemini를 쓰려면 `.env`의 `BACKEND`, `MODEL`, `SELECTOR_MODEL`과 키를 바꾼다. 포트가 겹치면 `--port 8010`처럼 바꾼다.
+
+**평가와 측정**
+
+```bash
 
 # 평가: 이름에 eval이 든 전용 DB(schema.sql 적용). 실제 API는 비용이 든다
 EVAL_DATABASE_URL=... OPENAI_API_KEY=... python scripts/run_eval.py --backend openai \

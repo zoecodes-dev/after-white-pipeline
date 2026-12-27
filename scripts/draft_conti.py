@@ -27,7 +27,7 @@ from afterwhite.persona import load_spec
 from afterwhite.production import draft_conti
 
 ROOT = Path(__file__).resolve().parents[1]
-DRAFT_TOKENS = 4000  # API 백엔드 기본값 400은 대사용이라 콘티가 잘린다
+DRAFT_TOKENS = 4000  # API 백엔드 기본값은 대사용이라 콘티가 잘린다
 LIMIT_ARG = {"anthropic": "max_tokens", "openai": "max_output_tokens", "gemini-api": "max_output_tokens"}
 
 
