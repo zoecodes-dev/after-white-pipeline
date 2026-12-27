@@ -1,6 +1,6 @@
 ## Developer Code Scan Results
 
-대상: `after-white` (프로젝트 루트), 커밋 `6e55724888d40e21950f59221e4809222b10f802`, 전체 스캔, Standard 깊이. 정적 읽기만 했고 테스트·프로그램은 실행하지 않았다.
+대상: `after-white` (프로젝트 루트), 커밋 `58967a7df42bd9cc16335e4f454c6b91a2a3c593`, 전체 스캔, Standard 깊이. 정적 읽기만 했고 테스트·프로그램은 실행하지 않았다.
 
 ### Scan Coverage
 - **Analyzed deeply**:
