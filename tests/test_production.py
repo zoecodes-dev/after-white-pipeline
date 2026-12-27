@@ -127,6 +127,7 @@ def test_empty_draft_is_an_error():
 
 @pytest.mark.parametrize("verdict,code,result", [(OK, 0, "통과"), (BAD, 1, "통과 못 함")])
 def test_script_saves_the_last_draft_and_reports_failure_by_exit_code(tmp_path, monkeypatch, verdict, code, result):
+    monkeypatch.delenv("DATABASE_URL", raising=False)  # seed의 결정만 쓴다. DB 경로는 아래 시험이 본다
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     module_spec = importlib.util.spec_from_file_location("draft_conti_script", ROOT / "scripts" / "draft_conti.py")
     script = importlib.util.module_from_spec(module_spec)
