@@ -349,7 +349,7 @@ def test_anjo_profile_is_filled(spec, canon):
 def test_card_carries_the_bubble_style_rule_and_each_members_fragment_shape(spec, canon):
     rule = spec["global_rules"]["bubble_style"]
     assert "조각" in rule and "설명하지 않는다" in rule
-    shapes = {"hiems": "두세 글자", "otum": "ㅋㅋ", "ver": "끊긴 조각", "hyun": "맺은 짧은 문장", "anjo": "맺은 짧은 존댓말"}
+    shapes = {"hiems": "두세 글자", "otum": "ㅋㅋ", "ver": "하던 말을 끊고", "hyun": "맺은 짧은 문장", "anjo": "맺은 짧은 존댓말"}
     for member, shape in shapes.items():
         card = system_card(canon, spec, member, 8)
         assert rule in card

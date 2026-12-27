@@ -875,3 +875,15 @@ def test_a_fan_who_never_stops_typing_still_gets_an_answer():
 
     run(go())
     assert store.messages and len(backend.calls) <= MERGE_MAX
+
+
+def test_ver_rests_from_hesitating_after_saying_ah():
+    """답마다 "아"로 시작하면 머뭇거림이 버릇이 아니라 틀이 된다."""
+    rest = "이번에는 망설임 없이"
+    build = lambda member, *answers: broadcast.build_prompt("나 떡볶이 먹었어", spec, member, _talked(*answers))
+    for said in ("아 / 진짜요", "노래요 / 아 잠깐", "안녕 / 아"):
+        assert rest in build("ver", said, "네 위드")
+        assert rest not in build("ver", said, "네 위드", "잘 자요")  # 두 답을 쉬었으면 다시 나와도 된다
+    assert rest not in build("ver", "아니 잘 자", "아침이에요 / 아까 봤어")
+    assert rest not in build("anjo", "아, 제가 거꾸로 들었어요 ✦")
+    assert '"아"' not in broadcast.turn_reminder(spec, "ver")

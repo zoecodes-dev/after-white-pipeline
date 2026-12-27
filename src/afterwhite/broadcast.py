@@ -99,6 +99,9 @@ ASKS_FAN = re.compile(r"\?|위드[^/]*(?:세요|시죠|나요|까요|래요)[^�
 ASKS_WHAT_FAN_SAID = re.compile(r"(?:내가|나|제가|저).*(?:했지|했게|했더라|했는지|됐는지|기억|뭐라)|말해\s*(?:줬|주었)|말했(?:잖|는데|어)")
 
 
+SAYS_AH = re.compile(r"(?:^|/)\s*아(?![가-힣])")
+
+
 def talk_notes(answers: list[str], fan_reply: str) -> str:
     """멤버가 최근에 한 답을 세어 이번 답에 줄 도움말. "가끔 물어봐" 같은 부탁은 지켜지지 않아 코드가 때를 정한다."""
     asked, notes = [ASKS_FAN.search(a) is not None for a in answers], []
@@ -131,6 +134,8 @@ def build_prompt(fan_reply: str, spec: dict, member_id: str, recall: Recall | No
             "위드가 이미 말했다고 하면 여기서 다시 찾아본다. 돌려 말했을 수도 있다. 없으면 우기지 말고 네가 놓쳤다고 한다.\n"
             f"{talk_lines(recall.recent, '너')}\n\n" if recall and recall.recent else "")
     notes = talk_notes([answer for _, answer in recall.recent], fan_reply) if recall else ""
+    if member_id == "ver" and recall and any(SAYS_AH.search(answer) for _, answer in recall.recent[-2:]):
+        notes += "'아'로 머뭇거리는 건 방금 했다. 이번에는 망설임 없이 하고 싶은 말만 쓴다.\n"
     if recall and recall.recent and ASKS_WHAT_FAN_SAID.search(fan_reply):
         # 멤버가 자기 말을 위드가 한 말로 옮긴 적이 있다
         said = " / ".join(" ".join(r.split()) for r, _ in recall.recent)
