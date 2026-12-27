@@ -177,3 +177,12 @@ def test_accept_writes_fan_and_reply_rows(db_url):
         assert conn.execute("SELECT count(*) FROM fans").fetchone() == (1,)
     assert [row[1:] for row in stored] == [("ver", "안녕", False), ("hyun", "죽고 싶어", True)]
     assert queued.reply_id == stored[0][0]
+
+
+def test_dropping_every_reply_as_risky_leaves_a_trace_without_the_text(caplog):
+    """답이 안 온 까닭을 찾을 수 있어야 한다. 위드의 글은 로그에 남기지 않는다."""
+    batch = [reply(1, "리본 매듭? 그게 뭐야?")]
+    ids, [(system, _)] = picks('{"picks": [], "risky": [1]}', batch)
+    assert ids == []
+    assert "위험 표시로 뺀 답장 1개" in caplog.text and "매듭" not in caplog.text
+    assert "직접" in system and "물건 이름" in system

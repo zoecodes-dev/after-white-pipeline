@@ -485,6 +485,24 @@ def test_env_example_serves_each_model_with_only_its_own_key(name, key, backend,
     assert settings.embedder == "bge-m3"              # 숨은 문장의 의미 대조는 로컬 임베딩일 때만 한다
 
 
+def test_serve_does_not_make_a_single_viewer_wait_for_a_batch(monkeypatch):
+    """방송용 10초 모으기가 그대로면 혼자 시험할 때 답마다 10초 늦다."""
+    serve, waits = load_serve_script(), []
+    monkeypatch.setattr(replies, "BATCH_WAIT_S", replies.BATCH_WAIT_S)
+
+    async def ready(url, embedder):
+        pass
+
+    monkeypatch.setattr(serve, "read_env", lambda path, env: example_env() | {"OPENAI_API_KEY": "test"})
+    monkeypatch.setattr(serve.os, "environ", {})
+    monkeypatch.setattr(serve, "make_embedder", lambda name: FakeEmbedder())
+    monkeypatch.setattr(serve, "prepare", ready)
+    monkeypatch.setattr(serve.server, "create_app", lambda settings: "app")
+    monkeypatch.setattr(serve.uvicorn, "run", lambda app, **kw: waits.append((replies.BATCH_WAIT_S, kw["host"])))
+    serve.main(["gpt"])
+    assert waits == [(0.3, "127.0.0.1")]
+
+
 def test_env_file_is_read_but_never_overrides_the_shell(tmp_path):
     f = tmp_path / ".env"
     f.write_text("# 설명\nA=1\nB=\nC='x=y'\n\n", encoding="utf-8")

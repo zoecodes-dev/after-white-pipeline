@@ -18,7 +18,7 @@ from typing import Mapping
 
 import uvicorn
 
-from afterwhite import server
+from afterwhite import replies, server
 from afterwhite.embeddings import Embedder, make_embedder
 from afterwhite.ingest import ingest
 
@@ -70,6 +70,7 @@ def main(argv: list[str] | None = None) -> None:
         settings = settings_for(args.name, os.environ)
     except ValueError as e:
         raise SystemExit(f"{e} (.env를 확인하세요)")
+    replies.BATCH_WAIT_S = 0.3  # 혼자 보므로 방송처럼 답장을 10초씩 모으지 않는다
     embedder = make_embedder(settings.embedder)
     print("DB와 임베딩을 준비합니다. 처음에는 조금 걸립니다.", flush=True)
     asyncio.run(prepare(settings.database_url, embedder))

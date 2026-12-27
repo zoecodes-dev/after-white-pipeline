@@ -274,7 +274,8 @@ class Memory:
         system = (
             "방송 기록을 정리한다. 설명 없이 JSON 객체 하나만 답한다.\n"
             '{"context": 문자열 또는 null, "salience": 0~1, "claims": [{"subject": 멤버 id, "attr": 속성, "value": 값}]}\n'
-            "- context: 위드 답장에서 다음에 기억할 만한 사정 한 줄. 이름·학교·사는 곳은 빼고, 없으면 null.\n"
+            "- context: 위드의 사정 중 다음에 기억할 만한 것 한 줄. [위드 답장]에 적힌 말로만 쓴다. "
+            "멤버가 보낸 메시지에만 있는 내용은 멤버의 짐작이라 넣지 않는다. 이름·학교·사는 곳은 빼고, 없으면 null.\n"
             "- salience: context가 다음 대화에 중요한 정도.\n"
             "- replaces: context가 [이 위드에 대한 기억]의 한 줄을 바꾸는 새 사정이면(예: 고3 → 대학 합격) "
             "그 번호, 아니면 null.\n"

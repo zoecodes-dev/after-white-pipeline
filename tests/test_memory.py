@@ -527,3 +527,11 @@ def test_store_links_joined_messages_to_the_answered_one(memory_db):
     asyncio.run(go())
     assert rows(memory_db, "SELECT reply_id, merged_into FROM fan_replies ORDER BY 1") == [(1, 2), (2, None)]
     assert rows(memory_db, "SELECT reply_id FROM broadcast_runs") == [(2,)]
+
+
+def test_extraction_takes_the_fans_circumstances_only_from_the_fans_words(memory_db):
+    """멤버의 짐작("다 만들어 놓은 거잖아")이 위드의 사정으로 저장됐다."""
+    backend = FakeBackend(NOTHING)
+    use(memory_db, lambda m: m.remember("ver", 3, ["다 만들어 놓은 거잖아"], (FAN, "제출이야 떨려")), backend=backend)
+    [(system, _)] = backend.calls
+    assert "[위드 답장]에 적힌 말로만" in system and "멤버의 짐작" in system
