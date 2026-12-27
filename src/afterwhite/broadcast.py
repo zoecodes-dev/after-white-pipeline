@@ -22,7 +22,7 @@ from typing import AsyncIterator, Awaitable, Callable, Sequence
 
 from .canon import Canon
 from .checks import SEP, Violation, check, filtered_hits
-from .guard import Guard, spoiler_hits
+from .guard import VEILED, Guard, spoiler_hits
 from .examples import Example, Situation, repetition_issues, select_examples
 from .life import KST, current_band, open_members, time_label
 from .llm import Backend, Meter, OnUsage
@@ -102,6 +102,11 @@ ASKS_WHAT_FAN_SAID = re.compile(r"(?:내가|나|제가|저).*(?:했지|했게|�
 SAYS_AH = re.compile(r"(?:^|/)\s*아(?![가-힣])")
 
 
+# 세계나 멤버의 정체를 짐작해 확인받으려는 말. 틀린 것만 아니라고 하면 남은 것이 정답이 된다
+# shortcut: 낱말 규칙이라 "혹시 다들 로봇?"처럼 말끝이 없으면 못 잡는다
+GUESSES_WORLD = re.compile(r"^(?!.*(?:뭐|무슨|어떤|어디|언제|누구|누가|왜|어떻게)).*(?:흐윗|여기|거기|너희|너네|정체).*(?:이야|야|이지|맞지|맞아|인가|일까|이에요|예요)\s*\?")
+
+
 def talk_notes(answers: list[str], fan_reply: str) -> str:
     """멤버가 최근에 한 답을 세어 이번 답에 줄 도움말. "가끔 물어봐" 같은 부탁은 지켜지지 않아 코드가 때를 정한다."""
     asked, notes = [ASKS_FAN.search(a) is not None for a in answers], []
@@ -140,6 +145,9 @@ def build_prompt(fan_reply: str, spec: dict, member_id: str, recall: Recall | No
         # 멤버가 자기 말을 위드가 한 말로 옮긴 적이 있다
         said = " / ".join(" ".join(r.split()) for r, _ in recall.recent)
         notes = f"위드가 한 말은 이것뿐이다. 여기 없는 것을 위드가 했다고 하지 않는다: {said}\n{notes}"
+    asked_before = recall is not None and bool(recall.recent) and VEILED in recall.recent[-1][0]
+    if VEILED in fan_reply or asked_before or GUESSES_WORLD.search(fan_reply):
+        notes = f"위드가 짐작한 것이 맞는지 너는 모른다. 다시 물어도 맞다 아니다 하지 않고, 처음 듣는 얘기로 가볍게 받는다.\n{notes}"
     scene = next((s["says"] for s in spec["members"][member_id].get("seen_scenes", ()) if any(w in fan_reply for w in s["words"])), None)
     seen = f"[위드가 영상에서 본 장면] 위드가 이미 본 일이다. 이렇게 답한다: {scene}\n\n" if scene else ""
     when = f"[지금] {time_label(location or 'place.heaven', now)}\n\n" if now else ""
@@ -316,6 +324,7 @@ class BroadcastStore:
         async with self.pool.connection() as conn, conn.transaction():
             await conn.execute("UPDATE fan_replies SET merged_into = %s WHERE reply_id = ANY(%s)",
                                (reply.reply_id, list(reply.parts)))
+            await conn.execute("UPDATE fan_replies SET veiled = TRUE WHERE reply_id = ANY(%s)", (list(reply.veiled),))
             await conn.execute("UPDATE broadcast_runs SET reply_id = %s WHERE run_id = %s", (reply.reply_id, run_id))
 
     async def save_message(self, run_id: int, member_id: str, published_seq: int, body: str,
@@ -435,7 +444,7 @@ class Station:
         member_id, seq = reply.to_member, self.published_seq
         started, wait_ms = time.perf_counter(), _since(selected)
         run_id = await self.store.start_run(member_id, reply.reply_id, rank, seq)
-        if reply.parts:
+        if reply.parts or reply.veiled:
             await self.store.link(run_id, reply)
         meter = Meter(self.backend)  # 생성과 기억 추출의 토큰을 함께 센다
         memory = self.memory(meter) if self.memory else None
@@ -492,7 +501,7 @@ class Station:
                 if joined is None:  # 묶어 보니 반응하면 안 되는 말이다. 티 내지 않는다
                     result = ReactionResult(member_id, error="excluded")
                     break
-                if joined.reply_id != reply.reply_id:
+                if joined != reply:
                     reply = joined
                     await self.store.link(run_id, reply)
         finally:

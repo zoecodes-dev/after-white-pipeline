@@ -514,3 +514,17 @@ def test_heaven_members_know_the_order_of_the_day(canon, spec):
     card = system_card(canon, spec, "anjo", 4)
     [day] = [l for l in card.splitlines() if l.startswith("[하루]")]
     assert "한낮" in day and "앞뒤로" in day and "밤" not in day
+
+
+@pytest.mark.parametrize("member_id", MEMBERS)
+def test_members_know_what_this_broadcast_can_carry(canon, spec, member_id):
+    """오툼이 보낼 수 없는 귤 사진을 보내겠다고 했고, 다음 편을 묻자 이미 나온 종이배를 꺼냈다."""
+    card = system_card(canon, spec, member_id, 4)
+    assert "사진·영상·음성·전화·선물은 네가 줄 수 있는 게 아니다" in card
+    assert "글자만" not in card  # 적어 두면 "글자로 찰칵"처럼 그대로 옮긴다
+    assert "다음 편을 물으면" in card
+
+
+def test_no_example_pretends_to_send_photos():
+    for f in (ROOT / "seed" / "examples").glob("*.json"):
+        assert "사진" not in f.read_text(encoding="utf-8"), f.name

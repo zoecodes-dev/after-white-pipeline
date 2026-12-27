@@ -14,7 +14,7 @@ from uuid import UUID
 
 from .canon import Canon
 from .embeddings import Embedder
-from .guard import Guard, personal_info_hits, reply_echoes, spoiler_hits
+from .guard import VEILED, Guard, personal_info_hits, reply_echoes, spoiler_hits
 from .llm import Backend, complete, json_object
 from .persona import PLACE_NAMES
 from .world import Claim, apply_claim, resolve_locations
@@ -61,7 +61,7 @@ LIMIT %s
 # 이 위드와 이 멤버가 주고받은 것. 답하지 않은 답장은 빠진다. 최근 순
 TURNS_SQL = """
 SELECT r.reply_id,
-       (SELECT string_agg(p.body, ' ' ORDER BY p.reply_id) FROM fan_replies p
+       (SELECT string_agg(CASE WHEN p.veiled THEN %s ELSE p.body END, ' ' ORDER BY p.reply_id) FROM fan_replies p
         WHERE p.reply_id = r.reply_id OR p.merged_into = r.reply_id),
        string_agg(b.body, ' / ' ORDER BY b.broadcast_id)
 FROM fan_replies r JOIN broadcasts b ON b.reply_id = r.reply_id
@@ -178,7 +178,7 @@ class Memory:
 
     async def _turns(self, conn, fan_id: UUID, member_id: str, published_seq: int, *, after: int = 0,
                      limit: int | None = None) -> list[tuple[int, str, str]]:
-        cursor = await conn.execute(TURNS_SQL + "LIMIT %s", (fan_id, member_id, published_seq, after, limit))
+        cursor = await conn.execute(TURNS_SQL + "LIMIT %s", (VEILED, fan_id, member_id, published_seq, after, limit))
         return (await cursor.fetchall())[::-1]
 
     def _usable(self, turns, member_id: str, published_seq: int) -> list[tuple[str, str]]:
@@ -213,7 +213,7 @@ class Memory:
         if keep:
             await self._store_member(member_id, published_seq, " / ".join(keep))
         # 숨은 말이 섞인 답장은 추출 모델에 넘기지 않는다
-        if reply and await self.guard.hidden_hits(reply[1], member_id, published_seq):
+        if reply and (VEILED in reply[1] or await self.guard.hidden_hits(reply[1], member_id, published_seq)):
             reply = None
         candidates = await self._candidates(reply[0], member_id, published_seq, reply[1]) if reply else []
         before, pushed = await self._pushed_out(reply[0], member_id, published_seq) if reply else (None, [])

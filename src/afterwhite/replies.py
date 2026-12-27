@@ -8,11 +8,11 @@ import asyncio
 import json
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Iterable
 from uuid import UUID
 
-from .guard import Guard, ask_json
+from .guard import VEILED, Guard, ask_json
 from .llm import Backend
 
 log = logging.getLogger(__name__)
@@ -45,6 +45,7 @@ class Reply:
     to_member: str
     body: str
     parts: tuple[int, ...] = ()  # 이 답장에 묶인 앞 답장들
+    veiled: tuple[int, ...] = ()  # 숨은 설정에 가까워 body에서 가린 답장들
 
 
 def is_risky(body: str) -> bool:
@@ -135,9 +136,9 @@ class ReplyIntake:
 
 
 def rank_candidates(batch: list[Reply], recent_fans: Iterable[UUID]) -> list[Reply]:
-    """규칙 점수: 최근 반응 못 받은 위드, 긴 글, 먼저 온 순. 같은 글은 하나만 두고 CANDIDATES개."""
+    """규칙 점수: 가리지 않은 것, 최근 반응 못 받은 위드, 긴 글, 먼저 온 순. 같은 글은 하나만 두고 CANDIDATES개."""
     recent = set(recent_fans)
-    ordered = sorted(batch, key=lambda r: (r.fan_id in recent, -min(len(r.body), LENGTH_CAP), r.reply_id))
+    ordered = sorted(batch, key=lambda r: (bool(r.veiled), r.fan_id in recent, -min(len(r.body), LENGTH_CAP), r.reply_id))
     unique: dict[str, Reply] = {}
     for reply in ordered:
         unique.setdefault(re.sub(r"[\W_]+", "", reply.body) or reply.body, reply)
@@ -152,24 +153,30 @@ def _numbers(value, count: int) -> list[int] | None:
 
 
 async def join(guard: Guard, member_id: str, published_seq: int, replies: list[Reply]) -> Reply | None:
-    """한 위드가 이어 보낸 답장을 하나로 묶는다. 반응하면 안 되면 None.
+    """한 위드가 이어 보낸 답장을 하나로 묶는다. 위기 신호가 되면 None.
 
-    나눠 보내면 하나씩은 괜찮아 보일 수 있어, 묶은 글로도 숨은 말과 위기 신호를 다시 본다.
+    숨은 설정에 가까운 말은 VEILED로 바꾼다. 원문은 어떤 모델에도 보내지 않지만, 답은 한다.
+    나눠 보내면 하나씩은 괜찮아 보일 수 있어, 묶은 글로도 다시 본다.
     """
-    kept = (await guard.clean(replies, member_id, published_seq, key=lambda r: r.body))[-MERGE_MAX:]
+    replies = replies[-MERGE_MAX:]
+    if len(replies) > 1 and is_risky(" ".join(r.body for r in replies)):
+        return None
+    safe = await guard.clean(replies, member_id, published_seq, key=lambda r: r.body)
+    kept = [r if r in safe else replace(r, body=VEILED, veiled=(*r.parts, r.reply_id)) for r in replies]
     if len(kept) < 2:
         return kept[0] if kept else None
     ids = [i for r in kept for i in (*r.parts, r.reply_id)]
-    joined = Reply(ids[-1], kept[-1].fan_id, kept[-1].to_member, "\n".join(r.body for r in kept), tuple(ids[:-1]))
+    joined = Reply(ids[-1], kept[-1].fan_id, kept[-1].to_member, "\n".join(r.body for r in kept), tuple(ids[:-1]),
+                   tuple(i for r in kept for i in r.veiled))
     # 줄이 나뉘어도 이어진 말로 본다
     text = " ".join(joined.body.split())
-    return None if is_risky(text) or await guard.hidden_hits(text, member_id, published_seq) else joined
+    return replace(joined, body=VEILED, veiled=tuple(ids)) if await guard.hidden_hits(text, member_id, published_seq) else joined
 
 
 async def choose(selector: Backend, guard: Guard, member_id: str, published_seq: int,
                  batch: list[Reply], recent_fans: Iterable[UUID]) -> list[Reply]:
     """반응할 답장 최대 PICK_MAX개. 모델이 늦거나 형식이 틀리면 규칙 상위를 쓴다."""
-    # 숨은 말이 섞인 답장은 어떤 모델에도 보내지 않으므로 반응 대상에서도 빠진다. 티 내지 않는다.
+    # 숨은 말이 섞인 답장은 원문을 가린 채 후보에 든다(join)
     by_fan: dict[UUID, list[Reply]] = {}
     for reply in batch:
         by_fan.setdefault(reply.fan_id, []).append(reply)

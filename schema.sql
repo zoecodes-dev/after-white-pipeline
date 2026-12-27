@@ -198,6 +198,7 @@ CREATE TABLE fan_replies (
     to_member     TEXT NOT NULL REFERENCES entities,
     body          TEXT NOT NULL,
     risky         BOOLEAN NOT NULL DEFAULT FALSE,                -- 위기 신호: 공개 반응에서 제외
+    veiled        BOOLEAN NOT NULL DEFAULT FALSE,                -- 숨은 설정에 가까운 말: 원문을 모델에 보내지 않는다
     merged_into   BIGINT REFERENCES fan_replies,                 -- 이어 보낸 말이면 한데 묶여 답을 받은 마지막 답장
     received_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );

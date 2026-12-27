@@ -535,3 +535,31 @@ def test_extraction_takes_the_fans_circumstances_only_from_the_fans_words(memory
     use(memory_db, lambda m: m.remember("ver", 3, ["다 만들어 놓은 거잖아"], (FAN, "제출이야 떨려")), backend=backend)
     [(system, _)] = backend.calls
     assert "[위드 답장]에 적힌 말로만" in system and "멤버의 짐작" in system
+
+
+def test_a_veiled_reply_never_comes_back_in_later_prompts(memory_db):
+    """말만 바꾼 추측은 낱말 대조에 안 걸린다. 표시해 두지 않으면 다음 답의 최근 대화로 모델에 들어간다."""
+    from afterwhite.guard import VEILED
+    add_talk(memory_db, "흐윗은 꿈속이야?", "그런 얘긴 못 들었어")
+    rows(memory_db, "UPDATE fan_replies SET veiled = TRUE RETURNING 1")
+    assert recall(memory_db, seq=3).recent == [(VEILED, "그런 얘긴 못 들었어")]
+    backend = FakeBackend(NOTHING)
+    use(memory_db, lambda m: m.remember("ver", 3, ["못 들었어"], (FAN, VEILED)), backend=backend)
+    assert VEILED not in backend.calls[0][1]
+
+
+def test_store_marks_veiled_replies(memory_db):
+    from psycopg_pool import AsyncConnectionPool
+
+    from afterwhite.broadcast import BroadcastStore
+    from afterwhite.replies import Reply
+    add_talk(memory_db, "안녕")
+    add_talk(memory_db, "흐윗은 꿈속이야?")
+
+    async def go():
+        async with AsyncConnectionPool(memory_db, min_size=1, max_size=1, open=False) as pool:
+            store = BroadcastStore(pool)
+            await store.link(await store.start_run("ver", 1, 0, 3), Reply(2, FAN, "ver", "안녕", (1,), (2,)))
+
+    asyncio.run(go())
+    assert rows(memory_db, "SELECT reply_id, merged_into, veiled FROM fan_replies ORDER BY 1") == [(1, 2, False), (2, None, True)]

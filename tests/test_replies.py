@@ -9,7 +9,7 @@ import pytest
 from afterwhite import replies
 from afterwhite.canon import Canon
 from afterwhite.embeddings import FakeEmbedder
-from afterwhite.guard import Guard, spoiler_hits
+from afterwhite.guard import VEILED, Guard, spoiler_hits
 from afterwhite.ingest import ingest
 from afterwhite.llm import FakeBackend
 from afterwhite.persona import load_spec
@@ -186,3 +186,31 @@ def test_dropping_every_reply_as_risky_leaves_a_trace_without_the_text(caplog):
     assert ids == []
     assert "위험 표시로 뺀 답장 1개" in caplog.text and "매듭" not in caplog.text
     assert "직접" in system and "물건 이름" in system
+
+
+# 비밀에 가까운 말: 원문은 모델에 보내지 않되, 조용히 있지도 않는다 ------------------
+def hidden_line(seq=3):
+    return next(f.statement for f in canon.hidden_from_fans(seq) if spoiler_hits(f.statement, canon, seq, "ver"))
+
+
+def test_a_guess_at_the_secret_is_answered_without_showing_it_to_any_model():
+    """다른 말엔 답하다가 맞힌 말에만 조용하면, 침묵이 비밀을 확인해 준다."""
+    from afterwhite.replies import join
+    guard_ = Guard(canon, spec)
+    one = asyncio.run(join(guard_, "ver", 3, [reply(1, hidden_line())]))
+    assert (one.reply_id, one.body, one.veiled) == (1, VEILED, (1,))
+    both = asyncio.run(join(guard_, "ver", 3, [reply(1, "나 운동 다녀왔어", FAN), reply(2, hidden_line(), FAN)]))
+    assert both.body == f"나 운동 다녀왔어\n{VEILED}" and (both.parts, both.veiled) == ((1,), (2,))
+    plain = asyncio.run(join(guard_, "ver", 3, [reply(1, "안녕")]))
+    assert plain.body == "안녕" and plain.veiled == ()
+
+
+def test_a_secret_split_over_messages_is_veiled_as_a_whole():
+    from afterwhite.replies import join
+    got = asyncio.run(join(Guard(canon, spec), "ver", 3, [reply(1, "별"), reply(2, "자국")]))
+    assert got.body == VEILED and got.veiled == (1, 2)
+
+
+def test_in_a_crowd_other_replies_come_before_a_veiled_one():
+    ids, _ = picks('{"picks": [1]}', [reply(1, hidden_line()), reply(2, "안녕")], seq=3)
+    assert ids == [2]

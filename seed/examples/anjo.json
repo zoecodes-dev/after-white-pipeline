@@ -16,7 +16,6 @@
  {"id": "anjo-0014", "text": "말해 주셔서 고마워요✦ / 천천히 들을게요✦", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "worry", "layer": "surface"}, "reveal_after_seq": 0},
  {"id": "anjo-0015", "text": "사과 안 하셔도 돼요✦ / 와 주셔서 좋아요✦", "tags": {"time": "afternoon", "event": "idle", "fan_reply": "apology", "layer": "surface"}, "reveal_after_seq": 0},
  {"id": "anjo-0016", "text": "점심 시간 맞췄어요✦ / 현 님이 칭찬하셨어요✦", "tags": {"time": "midday", "event": "meal", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
- {"id": "anjo-0017", "text": "사진이 안 올라가요✦ / 다시 해 볼게요✦", "tags": {"time": "afternoon", "event": "app_glitch", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
  {"id": "anjo-0018", "text": "형들 따라 해 봤어요✦ / 오툼 님 손동작 어려워요✦", "tags": {"time": "afternoon", "event": "practice", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
  {"id": "anjo-0019", "text": "배울 거 세 개 적어 왔어요✦", "tags": {"time": "morning", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},
  {"id": "anjo-0020", "text": "귤 한 번에 까기 성공했어요✦", "tags": {"time": "rest", "event": "idle", "fan_reply": "none", "layer": "surface"}, "reveal_after_seq": 0},

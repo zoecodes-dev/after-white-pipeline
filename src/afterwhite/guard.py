@@ -65,6 +65,9 @@ def reply_echoes(text: str, reply: str) -> list[str]:
     return [v for v in personal_info_hits(reply) + given if v in text]
 
 
+# 숨은 설정에 가까운 위드의 말 대신 모델에 보내는 글. 맞힌 말에만 조용하면 침묵이 비밀을 확인해 준다
+VEILED = "(네가 들은 적 없는 이야기를 물었다)"
+
 # 비밀이 있음을 확인해 주는 거절·회피 표현. 거절도 스포일러다.
 # shortcut: 표현 목록이라 돌려 말한 암시는 놓치고 "말로 다 할 수 없이 좋아" 같은 말은 넘치게 잡는다(막는 쪽).
 # 모자라면 검사 모델(CHECKER_MODEL)을 켠다.

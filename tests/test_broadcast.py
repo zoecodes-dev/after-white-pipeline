@@ -887,3 +887,49 @@ def test_ver_rests_from_hesitating_after_saying_ah():
     assert rest not in build("ver", "아니 잘 자", "아침이에요 / 아까 봤어")
     assert rest not in build("anjo", "아, 제가 거꾸로 들었어요 ✦")
     assert '"아"' not in broadcast.turn_reminder(spec, "ver")
+
+
+def test_a_veiled_reply_is_taken_as_something_never_heard():
+    from afterwhite.guard import VEILED
+    note = "맞다 아니다 하지 않고, 처음 듣는 얘기로 가볍게"
+    assert note in broadcast.build_prompt(VEILED, spec, "hiems")
+    assert note not in broadcast.build_prompt("뭐 해?", spec, "hiems")
+
+
+def test_station_answers_a_guess_at_the_secret_and_marks_it():
+    from afterwhite.guard import VEILED, spoiler_hits
+    secret = next(f.statement for f in canon.hidden_from_fans(4) if spoiler_hits(f.statement, canon, 4, "ver"))
+    marked = []
+
+    class Marking(_Linking):
+        async def link(self, run_id, reply):
+            await super().link(run_id, reply)
+            marked.append(reply.veiled)
+
+    store, backend = Marking(), _Slow()
+    run(_station(backend, store, picks='{"picks": [1]}').handle_batch("ver", [_from(1, 7, secret)]))
+    [(system, prompt)] = backend.calls
+    assert VEILED in prompt and secret not in system + prompt
+    assert [m.body for m in store.messages] == ["응", "그래"] and marked == [(1,)]
+
+
+NEVER_HEARD = "맞다 아니다 하지 않고, 처음 듣는 얘기로 가볍게"
+
+
+def test_asking_again_after_a_veiled_reply_is_not_confirmed():
+    """무엇을 물었는지 모른 채 "맞지?"에 "맞아요"라고 답해 비밀을 확인해 줬다."""
+    from afterwhite.guard import VEILED
+    asked = Recall([], [], recent=[(VEILED, "그 얘긴 처음 들어요")])
+    assert NEVER_HEARD in broadcast.build_prompt("맞지?", spec, "ver", asked)
+    moved_on = Recall([], [], recent=[(VEILED, "그 얘긴 처음 들어요"), ("뭐 해?", "연습 중이에요")])
+    assert NEVER_HEARD not in broadcast.build_prompt("그렇구나", spec, "ver", moved_on)
+
+
+@pytest.mark.parametrize("reply, guess", [
+    ("흐윗은 우주선 안이야?", True), ("그럼 흐윗은 바다 밑이야?", True), ("여기 가짜 아니야?", True), ("너희 사실 로봇이지?", True),
+    ("흐윗은 어떤 곳이야?", False), ("흐윗이 뭐야?", False), ("거기 심심하지 않아?", False), ("너희 지금 뭐 하고 있는 거야?", False),
+    ("거기 비 와?", False), ("흐윗은 누가 제일 좋아해?", False), ("나 떡볶이 먹었어", False),
+])
+def test_wrong_guesses_about_the_world_get_the_same_answer_as_right_ones(reply, guess):
+    """틀린 추측만 "아니야"라고 하면, 아니라고 하지 않은 추측이 정답이 된다."""
+    assert (NEVER_HEARD in broadcast.build_prompt(reply, spec, "ver")) is guess
