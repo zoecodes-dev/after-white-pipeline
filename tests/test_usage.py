@@ -151,3 +151,31 @@ def test_api_answers_have_room_for_the_memory_summary():
     assert AnthropicAPIBackend("m", client=object()).max_tokens >= 1000
     for backend in (OpenAIAPIBackend, GeminiAPIBackend):
         assert backend("m", client=object()).max_output_tokens >= 1000
+
+
+@pytest.mark.parametrize("model, reasoning", [
+    ("gpt-6.2-sol", {"effort": "low"}),   # 이 모델은 none을 거절한다
+    ("gpt-6-luna", {"effort": "none"}),
+    ("gpt-test", None),
+])
+def test_openai_reasoning_is_kept_short(model, reasoning):
+    """생각 토큰도 출력 상한에 들어가 답이 비거나 잘린다."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from afterwhite.llm import OpenAIAPIBackend
+    sent = {}
+
+    async def create(**kwargs):
+        sent.update(kwargs)
+
+        async def events():
+            yield SimpleNamespace(type="response.output_text.delta", delta="응")
+        return events()
+
+    backend = OpenAIAPIBackend(model, client=SimpleNamespace(responses=SimpleNamespace(create=create)))
+
+    async def go():
+        return [c async for c in backend.stream("s", "p")]
+
+    assert asyncio.run(go()) == ["응"] and sent.get("reasoning") == reasoning

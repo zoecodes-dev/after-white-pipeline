@@ -358,7 +358,7 @@ def parse_agy_json_line(line: str) -> tuple[str, str | None]:
     return "", None
 
 
-OUTPUT_MAX = 1000  # 대사는 짧지만 기억 추출 응답에는 400자 요약과 claim이 함께 온다. 잘리면 둘 다 저장되지 않는다
+OUTPUT_MAX = 2000  # 대사는 짧지만 기억 추출 응답에는 400자 요약과 claim이 함께 온다. 잘리면 둘 다 저장되지 않는다
 
 # 생각이 기본으로 켜진 모델과 끄는 값. 생각 토큰도 max_tokens에 들어가 답장이 잘리고 첫 조각이 늦는다.
 # shortcut: 표에 없는 모델은 기본값대로 둔다. 생각을 끌 수 없는 모델(Opus 5.5, Fable)을 쓰게 되면 max_tokens를 올린다
@@ -403,6 +403,10 @@ def _system_blocks(system: str) -> list[dict]:
     return [{**cached, "text": system[:fixed]}, {"type": "text", "text": system[fixed:]}]
 
 
+# GPT의 생각을 가장 짧게. 생각 토큰도 출력 상한에 들어간다. gpt-6.2-sol은 none을 거절한다(2026-12-27 공식 문서).
+OPENAI_REASONING = {"gpt-6.2-sol": {"effort": "low"}, "gpt-6-luna": {"effort": "none"}}
+
+
 class OpenAIAPIBackend:
     """OpenAI Responses API 스트리밍.
 
@@ -421,6 +425,7 @@ class OpenAIAPIBackend:
         self.max_output_tokens = max_output_tokens
 
     async def stream(self, system: str, prompt: str, on_usage: OnUsage | None = None) -> AsyncIterator[str]:
+        reasoning = OPENAI_REASONING.get(self.model)
         events = await self.client.responses.create(
             model=self.model,
             instructions=system,
@@ -428,6 +433,7 @@ class OpenAIAPIBackend:
             max_output_tokens=self.max_output_tokens,
             stream=True,
             store=False,  # 위드 답장이 들어가므로 서버에 남기지 않는다
+            **({"reasoning": reasoning} if reasoning else {}),
         )
         async for ev in events:
             etype = getattr(ev, "type", None)

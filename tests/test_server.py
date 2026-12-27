@@ -463,14 +463,45 @@ def example_env():
     return dict(l.split("=", 1) for l in lines if l and not l.startswith("#"))
 
 
-def test_env_example_starts_the_server_once_a_key_is_filled_in():
-    env = example_env()
-    assert env["ANTHROPIC_API_KEY"] == ""   # 저장소에 키를 두지 않는다
-    with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
-        server.load_settings(env)
-    settings = server.load_settings(env | {"ANTHROPIC_API_KEY": "test"})
-    assert (settings.backend, settings.model, settings.selector_model) == ("anthropic", "claude-sonnet-5-5", "claude-haiku-5-5")
-    assert settings.embedder == "bge-m3"    # 숨은 문장의 의미 대조는 로컬 임베딩일 때만 한다
+def load_serve_script():
+    module_spec = importlib.util.spec_from_file_location("serve", ROOT / "scripts" / "serve.py")
+    script = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(script)
+    return script
+
+
+@pytest.mark.parametrize("name, key, backend, model, selector, db", [
+    ("claude", "ANTHROPIC_API_KEY", "anthropic", "claude-sonnet-5-5", "claude-haiku-5-5", "afterwhite_claude"),
+    ("gpt", "OPENAI_API_KEY", "openai", "gpt-6.2-sol", "gpt-6-luna", "afterwhite_gpt"),
+])
+def test_env_example_serves_each_model_with_only_its_own_key(name, key, backend, model, selector, db):
+    serve, env = load_serve_script(), example_env()
+    assert env["ANTHROPIC_API_KEY"] == env["OPENAI_API_KEY"] == ""   # 저장소에 키를 두지 않는다
+    with pytest.raises(ValueError, match=key):
+        serve.settings_for(name, env)
+    settings = serve.settings_for(name, env | {key: "test"})
+    assert (settings.backend, settings.model, settings.selector_model) == (backend, model, selector)
+    assert settings.database_url.endswith("/" + db)   # 같이 쓰면 한 모델의 말을 다른 모델이 자기 기억으로 읽는다
+    assert settings.embedder == "bge-m3"              # 숨은 문장의 의미 대조는 로컬 임베딩일 때만 한다
+
+
+def test_env_file_is_read_but_never_overrides_the_shell(tmp_path):
+    f = tmp_path / ".env"
+    f.write_text("# 설명\nA=1\nB=\nC='x=y'\n\n", encoding="utf-8")
+    assert load_serve_script().read_env(f, {"A": "셸"}) == {"A": "셸", "B": "", "C": "x=y"}
+    assert load_serve_script().read_env(tmp_path / "없음", {"A": "셸"}) == {"A": "셸"}
+
+
+def test_serve_prepares_an_empty_database_once(db_url, monkeypatch):
+    import psycopg
+    serve = load_serve_script()
+    with psycopg.connect(db_url, autocommit=True) as conn:   # 빈 DB처럼
+        for (t,) in conn.execute("SELECT tablename FROM pg_tables WHERE schemaname = current_schema").fetchall():
+            conn.execute(f'DROP TABLE "{t}" CASCADE')
+    for _ in range(2):
+        asyncio.run(serve.prepare(db_url, FakeEmbedder()))
+        with psycopg.connect(db_url) as conn:
+            assert conn.execute("SELECT count(*) FROM chunks").fetchone()[0] > 0
 
 
 def test_env_file_with_keys_is_never_committed():

@@ -130,19 +130,16 @@ pip install -e ".[dev,llm,db,server,production,local]"
 **API 키로 채팅 화면 띄우기**
 
 ```bash
-cp .env.example .env          # ANTHROPIC_API_KEY를 채운다. .env는 커밋되지 않는다
-set -a; source .env; set +a   # 새 터미널을 열 때마다 다시 한다
+ollama pull bge-m3            # 로컬 임베딩. 올라마를 켜 둔다
+cp .env.example .env          # ANTHROPIC_API_KEY, OPENAI_API_KEY 중 가진 키를 채운다. .env는 커밋되지 않는다
 
-# 처음 한 번 (올라마에 bge-m3가 있어야 한다: ollama pull bge-m3)
-createdb afterwhite_live
-psql "$DATABASE_URL" -f schema.sql
-python -m afterwhite.ingest
-
-# 서버를 켜고 http://127.0.0.1:8000 을 연다. 답장마다 API 비용이 든다
-uvicorn --factory afterwhite.server:create_app --timeout-graceful-shutdown 3
+python scripts/serve.py claude   # http://127.0.0.1:8001  claude-sonnet-5-5
+python scripts/serve.py gpt      # http://127.0.0.1:8002  gpt-6.2-sol (다른 터미널에서)
 ```
 
-OpenAI나 Gemini를 쓰려면 `.env`의 `BACKEND`, `MODEL`, `SELECTOR_MODEL`과 키를 바꾼다. 포트가 겹치면 `--port 8010`처럼 바꾼다.
+DB는 처음 켤 때 모델마다 따로 만든다. 그래서 두 화면에 같은 질문을 보내 비교할 수 있고, 한 모델의 말이 다른 모델의 기억에 섞이지 않는다. 답장마다 API 비용이 든다. 포트가 겹치면 `--port 8010`처럼 바꾼다.
+
+배포할 때는 환경 변수를 직접 주고 `uvicorn --factory afterwhite.server:create_app`으로 켠다(`src/afterwhite/server.py` 설명 참고).
 
 **평가와 측정**
 
